@@ -66,6 +66,28 @@ Datan lagras i webbläsarens lokala lagring på datorn och visas i
 lärarvyerna med märkningen "Endast den här datorn". Elevskärmen
 (projektorn) läser samma lokala lagring i samma webbläsare.
 
+## Fråga klassen — svaren stannar i Pluggporten (issue #157)
+
+I läget Fråga klassen svarar eleverna i **Pluggporten**, med sina egna
+inloggningar där. Klassrumsverktyget är bara lärarens fönster dit:
+
+- Svaren läses **direkt från Pluggporten, bara i lärarfönstret**, och visas
+  där och då. De **sparas aldrig här**: inte i datalagret, inte i
+  Klassrumsverktygets Firestore och inte i webbläsarens lagring.
+- **Elevskärmen har ingen koppling till Pluggporten.** Den får bara
+  **sammanställningen** (antal per alternativ, ordmolnets önskningar,
+  medelvärde) från lärarfönstret på samma dator — aldrig namn, elev-id
+  eller enskilda svar. Döljer läraren resultatet skickas det inte alls.
+- Det enda som sparas i Klassrumsverktyget är **klass-id**: vilken
+  Pluggporten-klass som hör till vilken klass här, i lärarens privata
+  inställningar (`teachers/{uid}/settings/fraga-{klass-id}`). Inga elevuppgifter.
+- Läraren kopplar sitt Pluggporten-lärarkonto en gång per dator.
+  **Lösenordet sparas aldrig.** Inloggningen (Firebase egen session) ligger
+  kvar i webbläsaren tills läraren trycker **Koppla från** eller loggar ut
+  ur Klassrumsverktyget — då loggas Pluggporten alltid ut också, så att
+  nästa lärare på datorn inte får den förras klasser.
+- Bara klasser som lärarkontot har rätt till i Pluggporten går att välja.
+
 ## Namnspärren för klassåtgärder (issue #34)
 
 Klassåtgärder delas med alla lärare, så innan en klassåtgärd eller ett

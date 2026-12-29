@@ -454,6 +454,20 @@ teachers/{uid}/settings/klassrad        — Klassrådets mall + sekreterarens f�
                        fritext tas klassens förval bort — ett elevnamn
                        sparas aldrig här.
 
+teachers/{uid}/settings/fraga-{classId} — Fråga klassens klasskoppling (issue #157,
+                       js/lib/fraga.js). PRIVAT per lärare, ingen elevdata;
+                       följer läraren mellan datorer (i lokalt läge: uid "local").
+  id: "fraga-{classId}"
+  pluggportenClassId — klassen i Pluggporten som hör till klassen här. BARA
+                       klass-id: inga klassnamn, konton, frågor eller svar.
+                       Ett dokument PER KLASS: synken skriver hela dokument, så
+                       ett val på en dator som inte hämtat molnets kopia får
+                       aldrig radera de andra klassernas val. Saknas dokumentet
+                       får läraren frågan "Vilken klass i Pluggporten är 4B?".
+                       Finns id:t inte längre bland kontots klasser ställs
+                       frågan igen. Svaren ligger kvar i Pluggportens Firebase
+                       och sparas aldrig här.
+
 teachers/{uid}/classes/{classId}/lessonPlans/{planId}
                      — lektionsplanering (Läge 2). PRIVAT per lärare:
                        ligger under lärarens uid, inte under den delade

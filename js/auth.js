@@ -32,6 +32,11 @@
  *                                (kräver ALLTID det nuvarande; fel bär .code
  *                                som Firebase, se lib/password-change.js)
  *
+ * PLUGGPORTEN (issue #157): varje väg ut ur Klassrumsverktyget loggar även
+ * ut kopplingen till Pluggporten (js/data/pluggporten.js) — också en sparad
+ * session som inte använts under besöket. Annars får nästa lärare på samma
+ * dator den förras klasser. Därför går alla utloggningar via setSignedOut().
+ *
  * INLOGGNING I FIREBASE-LÄGE: läraren skriver bara sitt FÖRNAMN (eller
  * initialer) — inte en e-postadress. Firebase Auth kräver e-post bakom
  * kulisserna, så förnamnet mappas mot en FAST, dold domän
@@ -42,6 +47,8 @@
 
 import { firebaseConfig, isFirebaseConfigured } from "./firebase-config.js";
 import { serverNow, clockCalibrated, onClockChange } from "./lib/clock.js";
+import { ensureApp } from "./lib/firebase-app.js";
+import { pluggporten as pluggportenLink } from "./data/pluggporten.js";
 
 const SDK_BASE = "https://www.gstatic.com/firebasejs/10.12.2";
 
@@ -98,7 +105,11 @@ const writeLS = (key, val) => {
   } catch { /* lagring otillgänglig — sessionen blir per-fönster */ }
 };
 
-export function createAuth() {
+// importSdk/pluggporten: bara för tester (docs/test-fraga-utloggning.mjs).
+export function createAuth({
+  importSdk = (file) => import(`${SDK_BASE}/${file}`),
+  pluggporten = pluggportenLink,
+} = {}) {
   const mode = isFirebaseConfigured() ? "firebase" : "local";
   const subscribers = new Set();
   let fbAuth = null; // { auth, api } när Firebase Auth-SDK:n är uppe
@@ -166,9 +177,8 @@ export function createAuth() {
 
     async signOut() {
       if (fbAuth) await fbAuth.api.signOut(fbAuth.auth).catch(() => {});
-      writeLS(SESSION_KEY, null); // storage-eventet loggar ut övriga fönster
       writeLS(TEACHER_NAME_KEY, null);
-      setState("signedOut");
+      await setSignedOut();
     },
   };
 
@@ -184,10 +194,10 @@ export function createAuth() {
     void (async () => {
       try {
         const [appMod, fsApi] = await Promise.all([
-          import(`${SDK_BASE}/firebase-app.js`),
-          import(`${SDK_BASE}/firebase-firestore.js`),
+          importSdk("firebase-app.js"),
+          importSdk("firebase-firestore.js"),
         ]);
-        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(firebaseConfig);
+        const app = ensureApp(appMod, firebaseConfig);
         const db = fsApi.getFirestore(app);
         // updatedAt med servertid: vänta (högst 20 s) på att datalagret mätt
         // klockan — annars skrivs profilen utan updatedAt (issue #31).
@@ -207,14 +217,25 @@ export function createAuth() {
   function notify() { for (const fn of subscribers) fn(auth); }
   function setState(state) { auth.state = state; notify(); }
   function setSignedIn(marker) {
+    // En annan lärare än förra gången, utan utloggning emellan.
+    const previous = readLS(SESSION_KEY);
+    if (previous && previous !== marker) void pluggporten.signOut();
     writeLS(SESSION_KEY, marker);
     setState("signedIn");
+  }
+  /** Enda vägen till "signedOut": ingen lärare inloggad = ingen koppling kvar.
+   *  Markören tas bort sist — storage-eventet loggar ut övriga fönster. */
+  async function setSignedOut() {
+    await pluggporten.signOut();
+    writeLS(SESSION_KEY, null);
+    setState("signedOut");
   }
 
   // ---- Uppstart ----
 
   if (mode === "local") {
-    setState(readLS(SESSION_KEY) ? "signedIn" : "signedOut");
+    if (readLS(SESSION_KEY)) setState("signedIn");
+    else void setSignedOut();
   } else {
     void startFirebase();
   }
@@ -222,23 +243,23 @@ export function createAuth() {
   async function startFirebase() {
     try {
       const [appMod, api] = await Promise.all([
-        import(`${SDK_BASE}/firebase-app.js`),
-        import(`${SDK_BASE}/firebase-auth.js`),
+        importSdk("firebase-app.js"),
+        importSdk("firebase-auth.js"),
       ]);
       // Datalagrets Firestore-synk delar samma app-instans — initiera bara en gång.
-      const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(firebaseConfig);
+      const app = ensureApp(appMod, firebaseConfig);
       fbAuth = { auth: api.getAuth(app), api };
       // SDK:n är sanningen: den återställer en persisterad session (även offline).
       api.onAuthStateChanged(fbAuth.auth, (user) => {
         if (user) { rememberTeacher(user); setSignedIn(user.uid); }
-        else { writeLS(SESSION_KEY, null); setState("signedOut"); }
+        else void setSignedOut();
       });
     } catch (err) {
       // SDK:n gick inte att ladda (offline/CDN). En redan inloggad lärare
       // släpps in på sessionsmarkören; annars väntar väggen på nät.
       console.warn("[auth] Firebase Auth kunde inte laddas:", err);
       if (readLS(SESSION_KEY)) setState("signedIn");
-      else { auth.offlineBlocked = true; setState("signedOut"); }
+      else { auth.offlineBlocked = true; void setSignedOut(); }
     }
   }
 

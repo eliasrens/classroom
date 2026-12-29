@@ -37,6 +37,21 @@ event). Utloggning i ett fönster loggar ut alla fönster.
    laddad; sessionsmarkören i localStorage är bara offline-reserv och
    delning mellan fönster.
 
+## Kopplingen till Pluggporten (Fråga klassen, issue #157)
+
+Fråga klassen har en egen inloggning mot Pluggportens Firebase-projekt, i en
+**namngiven** app (`"pluggporten"`, `js/data/pluggporten.js`) bredvid
+standardappen. Hämta alltid en app med `ensureApp()`
+(`js/lib/firebase-app.js`), aldrig med `getApp()`: apparna kan starta i
+vilken ordning som helst.
+
+- Bara lärarkonton (`teacher`-claim) släpps in. Sessionen sparas med
+  `browserLocalPersistence`; lösenordet sparas aldrig.
+- **Varje väg ut ur Klassrumsverktyget loggar även ut Pluggporten**
+  (`setSignedOut` i `js/auth.js`), också när Fråga klassen inte har öppnats
+  under besöket. **Koppla från** loggar bara ut Pluggporten.
+- Elevfönstret startar aldrig appen.
+
 ## Byt lösenord
 
 Inloggad lärare: **Lärare ▾ → Byt lösenord** (`js/ui/change-password.js`,

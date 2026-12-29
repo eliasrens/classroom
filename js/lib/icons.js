@@ -93,6 +93,8 @@ const PATHS = {
   ball: `<circle cx="12" cy="12" r="8.5"/><path d="m12 8 3.2 2.3-1.2 3.7h-4l-1.2-3.7zM12 8V3.5M15.2 10.3l4.2-1.4M14 14l2.6 3.6M10 14l-2.6 3.6M8.8 10.3 4.6 8.9"/>`,
   school: `<path d="M3.5 20.5h17M5 20.5V11l7-4.5 7 4.5v9.5M12 6.5V2.5l3.5 1.5L12 5.5M10 20.5v-4.5h4v4.5M8 12.5h.01M16 12.5h.01"/>`,
   chat: `<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5z"/><path d="M16 8.5h2.5A1.5 1.5 0 0 1 20 10v6a1.5 1.5 0 0 1-1.5 1.5h0v3l-3.5-3h-4.5A1.5 1.5 0 0 1 9 16v-1"/>`,
+  // Fråga klassen (issue #157) — en pratbubbla med frågetecken
+  ask: `<path d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H12l-4.5 4v-4h-2A1.5 1.5 0 0 1 4 14.5v-9A1.5 1.5 0 0 1 5.5 4z"/><path d="M10.2 8.3a1.9 1.9 0 0 1 3.7.6c0 1.2-1.9 1.4-1.9 2.5M12 13.5h.01"/>`,
   // Reglage — sidopanelens växel "Avancerat" i Lektionsplanering (issue #149)
   adjustments: `<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>`,
   // Kugghjul — en widgets inställningar (issue #123)

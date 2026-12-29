@@ -68,7 +68,9 @@ export default {
    menynamn (`short`) och valfritt `order` (ordning inom gruppen;
    verktygen har 10, 20, 30, 40, 50 — luckor för nya verktyg). Ett nytt läge är
    inte fäst från början.
-   Kortkommandona numrerar rutinerna, sedan verktygen, sist lärarlägena. Övermenyn,
+   Kortkommandona (1–9, 0) numrerar rutinerna, sedan verktygen, sist lärarlägena.
+   Siffrorna räcker till tio lägen: `digit: false` i registret ger läget ingen
+   siffra (Fråga klassen, #157) så att de andras inte flyttas. Övermenyn,
    sifferkortkommandona och hjälpen byggs ur registret — ingen menykod
    behöver ändras. Flikar i ett läge kan stå i adressen
    (`#/<id>/<flik>` → `store.modeSub`, se js/modes/oversikt.js).
