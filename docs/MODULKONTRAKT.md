@@ -40,6 +40,8 @@ export default {
    * event-lyssnare utanför el. Routern tömmer el efteråt.
    * Registrera städningen INNAN du startar något (inte sist i mount):
    * unmount anropas även för ett läge vars mount kraschade/hängde halvvägs.
+   * Enda undantaget: Fråga klassens sändare till elevskärmen (issue #159)
+   * lever så länge fönstret, för att svara en omladdad elevskärm.
    */
   async unmount() {},
 
@@ -68,7 +70,9 @@ export default {
    menynamn (`short`) och valfritt `order` (ordning inom gruppen;
    verktygen har 10, 20, 30, 40, 50 — luckor för nya verktyg). Ett nytt läge är
    inte fäst från början.
-   Kortkommandona numrerar rutinerna, sedan verktygen, sist lärarlägena. Övermenyn,
+   Kortkommandona (1–9, 0) numrerar rutinerna, sedan verktygen, sist lärarlägena.
+   Siffrorna räcker till tio lägen: `digit: false` i registret ger läget ingen
+   siffra (Fråga klassen, #157) så att de andras inte flyttas. Övermenyn,
    sifferkortkommandona och hjälpen byggs ur registret — ingen menykod
    behöver ändras. Flikar i ett läge kan stå i adressen
    (`#/<id>/<flik>` → `store.modeSub`, se js/modes/oversikt.js).

@@ -454,6 +454,31 @@ teachers/{uid}/settings/klassrad        — Klassrådets mall + sekreterarens f�
                        fritext tas klassens förval bort — ett elevnamn
                        sparas aldrig här.
 
+teachers/{uid}/settings/fraga-{classId} — Fråga klassens klasskoppling (issue #157,
+                       js/lib/fraga.js). PRIVAT per lärare, ingen elevdata;
+                       följer läraren mellan datorer (i lokalt läge: uid "local").
+  id: "fraga-{classId}"
+  pluggportenClassId — klassen i Pluggporten som hör till klassen här. BARA
+                       klass-id: inga klassnamn, konton, frågor eller svar.
+                       Ett dokument PER KLASS: synken skriver hela dokument, så
+                       ett val på en dator som inte hämtat molnets kopia får
+                       aldrig radera de andra klassernas val. Saknas dokumentet
+                       får läraren frågan "Vilken klass i Pluggporten är 4B?".
+                       Finns id:t inte längre bland kontots klasser ställs
+                       frågan igen. Svaren ligger kvar i Pluggportens Firebase
+                       och sparas aldrig här.
+
+localStorage classroom:fraga:skarm — vad Fråga klassen visar på elevskärmen
+                       (issue #159, js/lib/fraga-skarm.js). Bara den här
+                       datorn, aldrig Firestore. Inga svar, texter eller uid.
+  visas              — frågestunden (id i Pluggporten) som är utskickad, eller null
+  skarmar            — { [frågestundens id]: { index, dolt } }: vilken fråga
+                       som visas och om resultatet är dolt
+  storlek            — textstorleken på elevskärmen: "s" | "m" | "l"
+                       Går posten inte att spara (full lagring) tas den bort. En
+                       post som saknas fast classroom:fraga:skarm:finns = "1"
+                       betyder "förlorad": resultaten räknas som dolda.
+
 teachers/{uid}/classes/{classId}/lessonPlans/{planId}
                      — lektionsplanering (Läge 2). PRIVAT per lärare:
                        ligger under lärarens uid, inte under den delade

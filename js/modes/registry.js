@@ -18,14 +18,18 @@
  *   order     ordning inom gruppen (valfritt; lägre först, annars
  *             ordningen i MODES). Verktygen har luckor (10, 20, 40 …) så
  *             att ett nytt verktyg kan läggas mellan två andra.
+ *   digit     false = läget får ingen siffertangent (valfritt). Siffrorna
+ *             räcker till tio lägen; de andras siffror påverkas inte.
  *
  * Kortkommandona numrerar rutinerna först, sedan verktygen och sist
  * lärarlägena (1, 2, 3 …), var grupp i sin ordning — oberoende av vad som
- * är fäst. Ett nytt läge läggs alltså bara in här med sin grupp och
+ * är fäst. Lägen med `digit: false` hoppas över. Ett nytt läge läggs alltså bara in här med sin grupp och
  * ordning — menyn, siffrorna och hjälpen följer med av sig själva.
  * Tankekarta (#53) har `group: "tools", order: 30` och står mellan
  * Skrivtavla och Lottning. Klassråd (#125) har `order: 45` och står mellan
- * Lottning och Veckan. Ett nytt verktyg är inte fäst från början.
+ * Lottning och Veckan. Fråga klassen (#157) har `order: 42` och står mellan
+ * Lottning och Klassråd, utan siffra: Klassråd, Veckan, Elevlista och
+ * Översikt behåller sina. Ett nytt verktyg är inte fäst från början.
  */
 import morgon from "./morgon.js";
 import lektion from "./lektion.js";
@@ -36,6 +40,7 @@ import vecka from "./vecka.js";
 import skriv from "./skriv.js";
 import lotta from "./lotta.js";
 import karta from "./karta.js";
+import fraga from "./fraga.js";
 import klassrad from "./klassrad.js";
 
 export const NAV_GROUPS = {
@@ -55,6 +60,7 @@ export const MODES = [
   entry(skriv, { group: "tools", short: "Skrivtavla", order: 20 }),
   entry(karta, { group: "tools", short: "Tankekarta", order: 30 }),
   entry(lotta, { group: "tools", short: "Lottning", order: 40 }),
+  entry(fraga, { group: "tools", short: "Fråga klassen", order: 42, digit: false }),
   entry(klassrad, { group: "tools", short: "Klassråd", order: 45 }),
   entry(vecka, { group: "tools", short: "Veckan", order: 50 }),
   // ---- Lärare ▾ (aldrig på elevskärmen) ----
@@ -75,7 +81,7 @@ export const NAV_GROUP_ORDER = ["classroom", "tools", "teacher"];
 const STUDENT_GROUPS = ["classroom", "tools"];
 
 /**
- * Menyordningen som kortkommandona numrerar: rutinerna först, sedan
+ * Menyordningen som kortkommandona numrerar (utom `digit: false`): rutinerna först, sedan
  * verktygen och sist lärarlägena (oavsett hur de ligger blandade i MODES).
  */
 export const navOrder = () => NAV_GROUP_ORDER.flatMap(modesInGroup);
@@ -105,6 +111,9 @@ export const MODE_ALIASES = {
  * listorna, frånvaron eller "Redan dragna".
  * "karta" (Tankekarta) visar bara rubriken och bubblorna läraren själv
  * skriver — aldrig kartlistan, namnen i listan eller kontrollerna.
+ * "fraga" (Fråga klassen) visar bara frågan och sammanställningen som
+ * lärarfönstret skickar — aldrig vem som svarat, och inget dolt resultat.
+ * Elevskärmen har ingen koppling till Pluggporten och startar den aldrig.
  * "klassrad" (Klassråd) visar bara det utskickade klassrådets huvud (datum,
  * vecka, ordförande, sekreterare), punkterna och anteckningarna — aldrig
  * arkivet, mallen eller några kontroller.

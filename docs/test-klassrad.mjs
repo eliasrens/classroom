@@ -293,7 +293,7 @@ const STUDENTS = ["Alva", "Bilal", "Cleo", "Dante", "Ebba"]; // påhittade
 {
   const { MODES, modesInGroup, isStudentMode, getMode } = await import("../js/modes/registry.js");
   const tools = modesInGroup("tools").map((m) => m.id);
-  ok(tools.indexOf("klassrad") === tools.indexOf("lotta") + 1 && tools.indexOf("vecka") === tools.indexOf("klassrad") + 1,
+  ok(tools.indexOf("klassrad") > tools.indexOf("lotta") && tools.indexOf("vecka") === tools.indexOf("klassrad") + 1,
     `Klassråd står mellan Lottning och Veckan: ${tools.join(", ")}`);
   const kr = getMode("klassrad");
   eq([kr.group, kr.short, kr.order, kr.title], ["tools", "Klassråd", 45, "Klassråd"], "group/short/order");

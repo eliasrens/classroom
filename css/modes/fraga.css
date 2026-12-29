@@ -1,0 +1,393 @@
+/* ============================================================
+   FRÅGA KLASSEN (issue #157, #158) — kopplingen till Pluggporten
+   och lärarens tavla.
+
+   Kopplingen: ett kort i taget (logga in, välj klass). När klassen är
+   kopplad blir kortet en smal rad och tavlan (.fraga__board) ligger under.
+   Inloggningens fält är .auth__field (css/app.css).
+   Resultatet (.fkl-*) kommer ur kärnans renderResultat, se längst ned.
+   Elevskärmen (issue #159): en neutral väntebild, sedan frågan och
+   resultatet (.fkp-*) i elevtemat.
+   ============================================================ */
+
+.fraga__step {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 34rem;
+  padding: var(--space-4);
+}
+.fraga__step p { margin: 0; }
+
+.fraga__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-l);
+}
+.fraga__title:focus { outline: none; } /* får bara fokus när steget byts */
+.fraga__title svg { flex: none; color: var(--color-accent-text); }
+
+.fraga__form {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.fraga__form .auth__field { width: min(20rem, 100%); }
+
+.fraga__hint,
+.fraga__account { font-size: var(--text-s); color: var(--color-ink-soft); }
+
+.fraga__classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fraga__classes .btn[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.fraga__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Kopplad: en smal rad ovanför tavlan. */
+.fraga { display: grid; gap: var(--space-3); }
+.fraga__step[data-step="linked"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  max-width: none;
+  padding: var(--space-2) var(--space-3);
+}
+.fraga__step[data-step="linked"] .fraga__actions { margin-left: auto; }
+
+/* ---- Lärarens tavla (issue #158) ---- */
+
+.fraga__board:not(:empty) { display: grid; gap: var(--space-3); }
+.fraga__board h3,
+.fraga__board h4,
+.fraga__board p { margin: 0; }
+.fraga__board h3:focus { outline: none; } /* får bara fokus när vyn byts */
+.fraga__board .btn[aria-disabled="true"],
+.fraga__board .btn:disabled { opacity: 0.5; cursor: default; }
+
+.fraga__board input[type="text"] {
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+.fraga__board input[type="text"]:focus-visible { outline-offset: 0; }
+.fraga__board input[aria-invalid="true"] { border-color: var(--color-danger); }
+/* Ren --color-danger når inte 4,5:1 som text på korten — blanda in textfärgen. */
+.fraga-error {
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--color-danger) 65%, var(--color-ink));
+}
+
+.fraga-quick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.fraga-quick label { font-weight: 600; }
+.fraga-quick .fraga-error { grid-column: 2 / -1; }
+
+.fraga-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* Vänster: frågorna och mallarna */
+.fraga-side,
+.fraga-list { display: grid; gap: var(--space-3); }
+.fraga-side > .btn { justify-content: center; }
+.fraga__board .fraga-side h3 {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-s);
+  color: var(--color-ink-soft);
+}
+.fraga-list ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.fraga-list li button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.fraga-list li button:hover { background: var(--color-surface-alt); }
+.fraga-list li button[aria-current="true"] {
+  border-color: var(--color-line);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.fraga-list li span { min-width: 0; overflow-wrap: anywhere; }
+.fraga-list small { flex: none; color: var(--color-ink-soft); }
+.fraga-templates { display: grid; gap: var(--space-2); }
+.fraga-templates .btn { text-align: left; }
+
+/* Höger: vald fråga */
+.fraga-main { min-width: 0; padding: var(--space-4); }
+.fraga-detail__head,
+.fraga-notice-host,
+.fraga-form [data-notice] { display: grid; gap: var(--space-3); }
+.fraga-notice-host:not(:empty) { margin-bottom: var(--space-3); }
+.fraga-detail__top { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.fraga-detail__title { color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.fraga-status {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+.fraga-status[data-status="oppen"] { border-color: var(--color-ok-bg); background: var(--color-ok-bg); color: #fff; }
+.fraga-count { font-size: var(--text-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fraga-count[data-prepared="true"] { font-size: var(--text-m); font-weight: 400; color: var(--color-ink-soft); }
+.fraga-pager,
+.fraga-size { display: inline-flex; align-items: center; gap: var(--space-2); }
+.fraga-size { gap: var(--space-1); font-size: var(--text-s); color: var(--color-ink-soft); }
+.fraga-size > span { margin-right: var(--space-1); }
+.fraga-size .btn[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.fraga__board .fraga-detail__question {
+  margin-top: var(--space-2);
+  font-size: var(--text-l);
+  overflow-wrap: anywhere;
+}
+.fraga-detail__result { max-width: 46rem; margin-top: var(--space-3); }
+.fraga-preview { display: grid; gap: var(--space-1); margin: 0; padding-left: 1.2em; }
+
+.fraga-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--color-warn);
+  border-radius: var(--radius-m);
+  background: var(--color-surface-alt);
+}
+.fraga-notice[data-tone="error"] { border-left-color: var(--color-danger); }
+
+/* Formuläret */
+.fraga-form,
+.fraga-form__questions,
+.fraga-question { display: grid; gap: var(--space-3); max-width: 46rem; }
+.fraga-question { background: var(--color-bg); }
+.fraga-question input[type="text"] { background: var(--color-surface); }
+.fraga-question__head { display: flex; justify-content: space-between; align-items: center; }
+.fraga-types,
+.fraga-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.fraga-types .btn[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.fraga-field { display: grid; gap: var(--space-1); font-weight: 600; }
+.fraga-field input { width: 100%; font-weight: 400; }
+.fraga-form small { font-weight: 400; color: var(--color-ink-soft); }
+.fraga-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); }
+.fraga-options { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.fraga-options legend { margin-bottom: var(--space-1); padding: 0; font-weight: 600; }
+.fraga-option { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 2.4rem; gap: var(--space-1) var(--space-2); }
+.fraga-option__emoji { text-align: center; }
+.fraga-option .fraga-error { grid-column: 2 / -1; }
+.fraga-check { display: inline-flex; align-items: baseline; gap: var(--space-2); cursor: pointer; }
+.fraga-check input { accent-color: var(--color-accent); }
+
+@media (max-width: 820px) {
+  .fraga-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .fraga-quick { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .fraga-quick input { width: 100%; }
+  .fraga-quick .fraga-error { grid-column: 1; }
+}
+
+/* ---- Resultatet: klasserna ur kärnans renderResultat ---- */
+
+.fkl-tomt { color: var(--color-ink-soft); }
+.fkl-rosta,
+.fkl-skala { display: grid; gap: var(--space-3); }
+.fkl-medel { font-size: var(--text-l); font-weight: 600; }
+
+/* Text och siffra på en rad, stapeln under. Bredden kommer i --andel. */
+.fkl-stapel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+}
+.fkl-stapel-text { overflow-wrap: anywhere; }
+.fkl-stapel-tal { color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+.fkl-stapel-fyll {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--color-surface-alt);
+}
+.fkl-stapel-fyll::before {
+  content: "";
+  display: block;
+  width: var(--andel, 0%);
+  height: 100%;
+  background: var(--color-ink-soft);
+}
+.fkl-vinnare .fkl-stapel-text,
+.fkl-vinnare .fkl-stapel-tal { font-weight: 700; color: var(--color-accent-text); }
+.fkl-vinnare .fkl-stapel-fyll::before { background: var(--color-accent); }
+
+.fkl-ordmoln {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--color-surface-alt);
+}
+.fkl-ord { line-height: 1.2; overflow-wrap: anywhere; }
+.fkl-ord[data-niva="1"] { font-size: 1rem; }
+.fkl-ord[data-niva="2"] { font-size: 1.25rem; }
+.fkl-ord[data-niva="3"] { font-size: 1.55rem; font-weight: 600; }
+.fkl-ord[data-niva="4"] { font-size: 1.9rem; font-weight: 600; }
+.fkl-ord[data-niva="5"] { font-size: 2.3rem; font-weight: 700; color: var(--color-accent-text); }
+.fkl-onskelista { margin: 0; padding-left: 1.6em; }
+.fkl-onskelista li { overflow-wrap: anywhere; }
+.fkl-antal { font-weight: 600; color: var(--color-ink-soft); }
+
+/* ---- Elevskärmen ---- */
+
+.fraga-wait {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.fraga-wait__icon { font-size: var(--text-giant); line-height: 0; color: var(--color-accent-text); }
+.fraga-wait h1 { margin: 0; font-size: var(--text-3xl); }
+.fraga-wait p { margin: 0; font-size: var(--text-xl); color: var(--color-ink-soft); }
+
+/* Frågan med resultatet (js/modes/fraga/elevvy.js). Allt räknas i em:
+     --fraga-font  storleken läraren valt (S/M/L)
+     --fraga-k     krymper hela bilden (< 1) när den inte får plats */
+.fraga-skarm {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: clamp(var(--space-3), 4vh, 3rem) clamp(var(--space-4), 5vw, 6rem);
+  overflow: hidden;
+  background: var(--color-bg);
+  font-size: calc(var(--fraga-k, 1) * var(--fraga-font));
+  line-height: 1.3;
+}
+.fraga-skarm[data-size="s"] { --fraga-font: clamp(1.1rem, 3.4vh, 1.9rem); }
+.fraga-skarm[data-size="m"] { --fraga-font: clamp(1.3rem, 4.4vh, 2.5rem); }
+.fraga-skarm[data-size="l"] { --fraga-font: clamp(1.5rem, 5.6vh, 3.2rem); }
+
+.fraga-skarm__bild { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.45em; min-width: 0; }
+.fraga-skarm p { margin: 0; }
+.fraga-skarm__steg { font-size: 0.8em; font-weight: 600; color: var(--color-ink-soft); }
+html[data-theme="student"] .fraga-skarm h1 {
+  margin: 0;
+  font-size: 1.7em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.fraga-skarm__hur { color: var(--color-ink-soft); }
+.fraga-skarm__hur strong { color: var(--color-accent-text); }
+.fraga-skarm__antal { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fraga-skarm[data-dolt="true"] .fraga-skarm__antal { margin-top: 0.4em; font-size: 2.2em; }
+.fraga-skarm__resultat { min-width: 0; margin-top: 0.3em; }
+.fraga-skarm__resultat:empty { display: none; }
+
+.fkp-tomt { color: var(--color-ink-soft); }
+.fkp-rosta,
+.fkp-skala { display: grid; gap: 0.5em; }
+.fkp-medel { font-size: 1.3em; font-weight: 700; }
+
+/* Text, stapel och siffra på en rad. Bredden kommer i --andel. */
+.fkp-stapel {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 16fr) 5.2em;
+  align-items: center;
+  gap: 0.6em;
+  text-align: left;
+}
+.fkp-stapel-text { overflow-wrap: anywhere; line-height: 1.15; }
+.fkp-stapel-tal { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fkp-skala .fkp-stapel { grid-template-columns: minmax(0, 11fr) minmax(0, 16fr) 2em; }
+.fkp-stapel-fyll {
+  height: 1.1em;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background: var(--color-surface-alt);
+}
+.fkp-stapel-fyll::before {
+  content: "";
+  display: block;
+  width: var(--andel, 0%);
+  height: 100%;
+  background: var(--color-ink-soft);
+}
+.fkp-vinnare .fkp-stapel-text,
+.fkp-vinnare .fkp-stapel-tal { font-weight: 700; color: var(--color-accent-text); }
+.fkp-vinnare .fkp-stapel-fyll::before { background: var(--color-accent); }
+
+.fkp-ordmoln {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.15em 0.9em;
+}
+.fkp-ord { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.fkp-ord[data-niva="1"] { font-size: 1em; }
+.fkp-ord[data-niva="2"] { font-size: 1.3em; }
+.fkp-ord[data-niva="3"] { font-size: 1.65em; font-weight: 600; }
+.fkp-ord[data-niva="4"] { font-size: 2.05em; font-weight: 600; }
+.fkp-ord[data-niva="5"] { font-size: 2.5em; font-weight: 700; color: var(--color-accent-text); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fkp-stapel-fyll::before { transition: width 0.6s ease-out; }
+  .fkp-ord { transition: font-size 0.5s ease-out; }
+  .fkp-ord.is-new { animation: fraga-pop 0.45s ease-out; }
+  .is-measuring .fkp-ord { transition: none; }
+}
+@keyframes fraga-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.08); }
+}
