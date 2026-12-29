@@ -1,14 +1,19 @@
 /**
- * FRÅGA KLASSEN (issue #157, epic #156) — eleverna svarar i Pluggporten,
+ * FRÅGA KLASSEN (issue #157/#158, epic #156) — eleverna svarar i Pluggporten,
  * läraren sköter frågorna härifrån.
  *
- * Den här delen är KOPPLINGEN. Lärarvyn visar ett av stegen:
+ * Den här filen är KOPPLINGEN. Lärarvyn visar ett av stegen:
  *   login       "Koppla Pluggporten" — logga in med lärarkontot (en gång per dator)
  *   connecting  en sparad inloggning återupptas
  *   offline     en sparad inloggning som inte går att bekräfta just nu
  *   noclass     ingen klass vald i övermenyn
  *   choose      "Vilken klass i Pluggporten är 4B?" (en gång per klass)
- *   linked      klassen är kopplad — Byt klass / Koppla från
+ *   linked      klassen är kopplad — en rad med Byt klass / Koppla från, och
+ *               under den lärarens tavla med frågorna (fraga/larare.js, #158)
+ *
+ * Tavlan lever bara i steget linked och hör till ett konto + en klass. Byts
+ * något av dem, kopplas Pluggporten från eller lämnas läget tas den bort, och
+ * då avslutas alla dess lyssnare.
  *
  * Ingen väntan på nät i mount: steget ritas direkt ur det som är känt lokalt
  * och ritas om när kopplingen (js/data/pluggporten.js) eller lärarens privata
@@ -22,9 +27,9 @@ import { icon } from "../lib/icons.js";
 import { currentUid } from "../data/plans.js";
 import { pluggporten } from "../data/pluggporten.js";
 import { fragaSettingsPath, linkedClassId, saveClassLink, NO_CONTACT_MESSAGE } from "../lib/fraga.js";
+import { esc } from "./fraga/html.js";
+import { createBoard } from "./fraga/larare.js";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
-  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const DISCONNECT = `<button type="button" class="btn" data-act="disconnect">Koppla från</button>`;
 const RETRY = `<button type="button" class="btn btn--primary" data-act="retry">Försök igen</button>`;
@@ -53,9 +58,15 @@ function mountTeacher(el, { data, activeClass }, offs) {
   let choosing = false;     // läraren har tryckt "Byt klass"
   let mounted = true;
   let shown = null;         // det som är ritat — samma steg ritas inte om
+  let board = null;         // lärarens tavla { key, destroy } i steget linked
 
-  el.innerHTML = `<section class="fraga teacher-only"><div class="fraga__step card"></div></section>`;
+  el.innerHTML = `
+    <section class="fraga teacher-only">
+      <div class="fraga__step card"></div>
+      <div class="fraga__board"></div>
+    </section>`;
   const stepEl = el.querySelector(".fraga__step");
+  const boardEl = el.querySelector(".fraga__board");
 
   function currentStep() {
     const { status } = pluggporten.state;
@@ -77,12 +88,21 @@ function mountTeacher(el, { data, activeClass }, offs) {
       linkedId: activeClass ? linkedClassId(settings, activeClass.id) : null,
       classes, classesFailed, choosing,
     });
+    renderBoard(step);
     if (html === shown) return; // låt ett halvskrivet formulär vara i fred
     const hadFocus = stepEl.contains(document.activeElement);
     shown = html;
     stepEl.dataset.step = step;
     stepEl.innerHTML = html;
     if (hadFocus) stepEl.querySelector("h2")?.focus();
+  }
+
+  function renderBoard(step) {
+    const classId = step === "linked" ? linkedClassId(settings, activeClass.id) : null;
+    const key = classId && `${pluggporten.state.user.uid}/${classId}`;
+    if (key === (board?.key ?? null)) return;
+    board?.destroy();
+    board = key ? { key, ...createBoard(boardEl, { classId }) } : null;
   }
 
   async function loadClasses() {
@@ -144,7 +164,11 @@ function mountTeacher(el, { data, activeClass }, offs) {
     }
   });
 
-  offs.push(() => { mounted = false; });
+  offs.push(() => {
+    mounted = false;
+    board?.destroy();
+    board = null;
+  });
   void pluggporten.resume(); // sätter "connecting" direkt om en inloggning finns sparad
   offs.push(data.watch(fragaSettingsPath(uid), (docs) => {
     settings = docs;
@@ -240,11 +264,11 @@ const MARKUP = {
   linked: ({ user, className, linkedId, classes, classesFailed }) => {
     const name = classes?.find((c) => c.id === linkedId)?.name;
     return `
-      ${heading(`${esc(className)} är kopplad`)}
-      <p>${name ? `Klassen hör ihop med <strong>${esc(name)}</strong> i Pluggporten.` : "Klassen är kopplad till Pluggporten."}</p>
-      ${classesFailed ? `<p>${NO_CONTACT_MESSAGE}</p>` : ""}
-      ${account(user)}
+      ${heading(`Fråga ${esc(className)}`)}
+      <p class="fraga__account">${name ? `Hör ihop med <strong>${esc(name)}</strong> i Pluggporten. ` : ""}Inloggad
+        som <strong>${esc(user.username)}</strong>.</p>
       <div class="fraga__actions">${classesFailed ? RETRY : ""}
-        <button type="button" class="btn" data-act="change">Byt klass</button>${DISCONNECT}</div>`;
+        <button type="button" class="btn" data-act="change">Byt klass</button>${DISCONNECT}</div>
+      ${classesFailed ? `<p>${NO_CONTACT_MESSAGE}</p>` : ""}`;
   },
 };

@@ -1,0 +1,212 @@
+/**
+ * FRÅGA KLASSEN — lärarvyns tillstånd och lyssnare, utan DOM (issue #158).
+ *
+ * En session hör till EN kopplad klass. Den äger lyssnarna mot Pluggporten:
+ *   list, students   klassens frågestunder och elever, så länge sessionen lever
+ *   one, answers     den valda frågestunden och dess svar
+ * De två sista byts när läraren väljer en annan frågestund. destroy() avslutar
+ * alla (byte av klass, frånkoppling, unmount).
+ *
+ * `screen` = { fsId, index, dolt } är det SAMLADE tillståndet för elevskärmen:
+ * vald frågestund, vilken fråga som visas och om resultatet är dolt. Elev-
+ * skärmens del (T4) publicerar utifrån snapshot(). Det minns över lägesbyten
+ * (bara i minnet), så att ett dolt resultat inte blir synligt av att läraren
+ * byter läge och kommer tillbaka.
+ *
+ * Svaren finns bara här i minnet — de skrivs aldrig någonstans.
+ */
+
+import { STATUS, VISNING, sammanstallFragestund } from "../../vendor/pluggporten-fraga/fraga-modell.js";
+import { fragaData } from "./fraga-data.js";
+import {
+  SLOW_MESSAGE, countAnswered, errorMessage, groupList, needsUpdate, quickInput, stepIndex, watchErrorMessage,
+} from "./logik.js";
+
+const SLOW_MS = 8000; // utan nät väntar Firestore i det tysta — säg det
+
+const createMemory = () => ({ selected: new Map(), screens: new Map() }); // klass → fsId, fsId → screen
+const windowMemory = createMemory();
+
+export function createSession({ classId, onChange, store = fragaData, memory = windowMemory, slowMs = SLOW_MS }) {
+  const offs = new Map(); // lyssnarens namn → avsluta
+  let alive = true;
+  let state = {
+    list: null, offline: false, students: null,
+    fs: null, answers: null, screen: null,
+    busy: null,        // pågående skrivning: create | save | open | close | publish
+    notice: null,      // { tone: "error" | "warn", text }
+    watchError: null,  // en lyssnare nekades eller föll — "Försök igen"
+  };
+
+  function set(patch) {
+    if (!alive) return;
+    state = { ...state, ...patch };
+    onChange?.();
+  }
+
+  // ---- Lyssnare ----
+
+  const stop = (name) => { offs.get(name)?.(); offs.delete(name); };
+
+  function watch(name, start) {
+    stop(name);
+    const onError = (err) => {
+      console.warn(`[fraga] lyssnaren ${name}:`, err?.code ?? err);
+      set({ watchError: watchErrorMessage(err) });
+    };
+    try { offs.set(name, start(onError)); } catch (err) { onError(err); }
+  }
+
+  function setScreen(screen) {
+    memory.screens.set(screen.fsId, screen);
+    set({ screen });
+  }
+
+  /** Den valda frågestunden kom eller ändrades. */
+  function setFs(fs) {
+    const screen = state.screen?.fsId === fs.id ? state.screen
+      : memory.screens.get(fs.id) ?? { fsId: fs.id, index: 0, dolt: fs.visning === VISNING.TYST };
+    state = { ...state, fs };
+    setScreen({ ...screen, index: stepIndex(screen.index, 0, fs.fragor.length) });
+  }
+
+  function deselect(notice = null) {
+    stop("one");
+    stop("answers");
+    memory.selected.delete(classId);
+    set({ fs: null, answers: null, screen: null, notice });
+  }
+
+  function select(id) {
+    if (!alive) return;
+    stop("one");
+    stop("answers");
+    memory.selected.set(classId, id);
+    set({ fs: null, answers: null, screen: null, notice: null });
+    const known = state.list?.find((fs) => fs.id === id);
+    if (known) setFs(known);
+    watch("one", (onError) => store.watchOne(id, (fs) => {
+      if (fs) setFs(fs);
+      else deselect({ tone: "warn", text: errorMessage({ code: "not-found" }) });
+    }, onError));
+    watch("answers", (onError) => store.watchAnswers(id, (answers) => set({ answers }), onError));
+  }
+
+  function start() {
+    watch("list", (onError) => store.watchList(classId, (list, { offline }) => {
+      const first = state.list === null && list !== null;
+      set({ list, offline });
+      if (!first || offs.has("one")) return;
+      // Första gången: fortsätt där läraren var, annars den öppna frågan.
+      const wanted = list.find((fs) => fs.id === memory.selected.get(classId))
+        ?? groupList(list.filter((fs) => fs.status === STATUS.OPPEN))[0]?.items[0];
+      if (wanted) select(wanted.id);
+    }, onError));
+    watch("students", (onError) => store.watchStudents(classId, (students) => set({ students }), onError));
+  }
+
+  // ---- Skrivningar: en i taget, och fel blir text i stället för undantag ----
+
+  /** → { ok: true, value } | { ok: false, fel? } (fel = valideringsfel per fält) */
+  async function write(kind, work) {
+    if (state.busy || !alive) return { ok: false };
+    set({ busy: kind, notice: null });
+    const timer = setTimeout(() => set({ notice: { tone: "warn", text: SLOW_MESSAGE } }), slowMs);
+    try {
+      const value = await work();
+      set({ busy: null, notice: null });
+      return { ok: true, value };
+    } catch (err) {
+      if (!err?.fel) console.warn(`[fraga] ${kind}:`, err?.code ?? err);
+      set({ busy: null, notice: err?.fel ? null : { tone: "error", text: errorMessage(err) } });
+      return { ok: false, fel: err?.fel };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const publishFailed = (err) => set({
+    notice: { tone: "error", text: `Frågan är stängd, men resultatet kunde inte visas för eleverna. ${errorMessage(err)}` },
+  });
+
+  start();
+
+  return {
+    select,
+
+    retry() {
+      const id = memory.selected.get(classId);
+      set({ watchError: null, notice: null });
+      start();
+      if (id) select(id);
+    },
+
+    async create(input, { open }) {
+      const result = await write("create", () => store.create({ ...input, classId }, { open }));
+      if (result.ok) select(result.value);
+      return result;
+    },
+
+    /** Snabbvägen: texten blir en Önska-fråga som öppnas direkt. */
+    quick(text) { return this.create(quickInput(classId, text), { open: true }); },
+
+    /** Spara en förberedd frågestund, och öppna den om `open`. */
+    save(id, input, { open }) {
+      return write("save", async () => {
+        const fs = state.fs?.id === id ? state.fs : null;
+        if (!fs) throw Object.assign(new Error("borta"), { code: "not-found" });
+        await store.save(fs, input);
+        if (open) await store.open(fs);
+      });
+    },
+
+    open() {
+      const { fs } = state;
+      return fs && write("open", () => store.open(fs));
+    },
+
+    async close() {
+      const { fs } = state;
+      const result = fs && await write("close", () => store.close(fs));
+      if (result?.ok && result.value.publishError) publishFailed(result.value.publishError);
+      return result;
+    },
+
+    /** Försök visa resultatet för eleverna igen (frågan är redan stängd). */
+    publish() {
+      const { fs } = state;
+      return fs && write("publish", () => store.publish(fs));
+    },
+
+    step(by) {
+      const { screen, fs } = state;
+      if (screen) setScreen({ ...screen, index: stepIndex(screen.index, by, fs.fragor.length) });
+    },
+
+    toggleHidden() {
+      const { screen } = state;
+      if (screen) setScreen({ ...screen, dolt: !screen.dolt });
+    },
+
+    /** Allt vyn ritar. Räknas om ur svaren varje gång; inga uid följer med. */
+    snapshot() {
+      const { list, offline, students, fs, answers, screen, busy, notice, watchError } = state;
+      const outdated = needsUpdate(fs);
+      const counted = fs && answers && !outdated;
+      return {
+        loading: list === null, groups: groupList(list), offline, busy, notice, watchError,
+        fs, screen, outdated,
+        summary: counted ? sammanstallFragestund(fs.fragor, answers) : null,
+        answered: counted ? countAnswered(answers, fs.fragor, students) : null,
+        students: students?.size || null,
+        // Stängd utan resultat trots att eleverna skulle få se det → går att försöka igen.
+        unpublished: !busy && !outdated && fs?.status === STATUS.STANGD && fs.visaForElever === true && !fs.resultat,
+      };
+    },
+
+    destroy() {
+      alive = false;
+      for (const name of [...offs.keys()]) stop(name);
+    },
+  };
+}

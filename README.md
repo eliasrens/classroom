@@ -85,6 +85,8 @@ js/
                         (karta/scene.js = scenen, karta/print.js = utskrift A3/A4, karta/palette.js =
                         färger för bubblor, grenar och molnet, karta/tree.js = grenarnas trädlogik)
                         fraga.js = Fråga klassen — kopplingen till Pluggporten, där eleverna svarar
+                        (fraga/larare.js = lärarens tavla, fraga/formular.js = Ny fråga, fraga/session.js =
+                        tillstånd + lyssnare, fraga/fraga-data.js = frågestunderna i Pluggportens Firestore)
                         klassrad.js = Klassråd — dagordning på elevskärmen, anteckningar live, arkiv och mall
                         (klassrad/template-dialog.js = "Redigera mall…")
   data/pluggporten.js   Fråga klassen: den namngivna Firebase-appen mot Pluggporten (bara lärarfönstret)
