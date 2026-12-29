@@ -5,7 +5,13 @@
  *   list, students   klassens frågestunder och elever, så länge sessionen lever
  *   one, answers     den valda frågestunden och dess svar
  * De två sista byts när läraren väljer en annan frågestund. destroy() avslutar
- * alla (byte av klass, frånkoppling, unmount).
+ * alla (byte av klass, frånkoppling, unmount). Efter destroy() startar
+ * sessionen inget och ändrar inget, inte heller minnet som nästa session delar.
+ *
+ * Raderas den valda frågestunden nekar reglerna dess egen lyssnare (dokumentet
+ * finns inte, så klassen går inte att slå upp) — samma svar som när läraren
+ * inte har klassen längre. Därför avgör LISTAN: försvinner frågan ur den är den
+ * borttagen, nekas listan också är klassen borta.
  *
  * `screen` = { fsId, index, dolt } är det SAMLADE tillståndet för elevskärmen:
  * vald frågestund, vilken fråga som visas och om resultatet är dolt. Elev-
@@ -23,19 +29,23 @@ import {
 } from "./logik.js";
 
 const SLOW_MS = 8000; // utan nät väntar Firestore i det tysta — säg det
+const DENIED_WAIT_MS = 1500; // så länge får listan på sig att visa att frågan är borttagen
 
 const createMemory = () => ({ selected: new Map(), screens: new Map() }); // klass → fsId, fsId → screen
 const windowMemory = createMemory();
 
-export function createSession({ classId, onChange, store = fragaData, memory = windowMemory, slowMs = SLOW_MS }) {
-  const offs = new Map(); // lyssnarens namn → avsluta
+export function createSession({
+  classId, onChange, store = fragaData, memory = windowMemory, slowMs = SLOW_MS, deniedWaitMs = DENIED_WAIT_MS,
+}) {
+  const offs = new Map();   // lyssnarens namn → avsluta
+  const errors = new Map(); // lyssnarens namn → text, när den nekades eller föll
+  let selectedId = null;
   let alive = true;
   let state = {
     list: null, offline: false, students: null,
     fs: null, answers: null, screen: null,
     busy: null,        // pågående skrivning: create | save | open | close | publish
     notice: null,      // { tone: "error" | "warn", text }
-    watchError: null,  // en lyssnare nekades eller föll — "Försök igen"
   };
 
   function set(patch) {
@@ -46,18 +56,28 @@ export function createSession({ classId, onChange, store = fragaData, memory = w
 
   // ---- Lyssnare ----
 
-  const stop = (name) => { offs.get(name)?.(); offs.delete(name); };
+  const stop = (name) => {
+    offs.get(name)?.();
+    offs.delete(name);
+    errors.delete(name);
+  };
 
   function watch(name, start) {
     stop(name);
     const onError = (err) => {
       console.warn(`[fraga] lyssnaren ${name}:`, err?.code ?? err);
-      set({ watchError: watchErrorMessage(err) });
+      const report = () => { errors.set(name, watchErrorMessage(err)); set({}); };
+      const ofSelected = name === "one" || name === "answers";
+      if (!ofSelected || err?.code !== "permission-denied") { report(); return; }
+      stop(name);
+      const timer = setTimeout(report, deniedWaitMs);
+      offs.set(name, () => clearTimeout(timer));
     };
     try { offs.set(name, start(onError)); } catch (err) { onError(err); }
   }
 
   function setScreen(screen) {
+    if (!alive) return;
     memory.screens.set(screen.fsId, screen);
     set({ screen });
   }
@@ -70,24 +90,30 @@ export function createSession({ classId, onChange, store = fragaData, memory = w
     setScreen({ ...screen, index: stepIndex(screen.index, 0, fs.fragor.length) });
   }
 
-  function deselect(notice = null) {
+  /** Den valda frågestunden är raderad i Pluggporten. */
+  function selectedIsGone() {
     stop("one");
     stop("answers");
+    selectedId = null;
     memory.selected.delete(classId);
-    set({ fs: null, answers: null, screen: null, notice });
+    set({
+      fs: null, answers: null, screen: null,
+      notice: { tone: "warn", text: errorMessage({ code: "not-found" }) },
+    });
   }
 
   function select(id) {
     if (!alive) return;
     stop("one");
     stop("answers");
+    selectedId = id;
     memory.selected.set(classId, id);
     set({ fs: null, answers: null, screen: null, notice: null });
     const known = state.list?.find((fs) => fs.id === id);
     if (known) setFs(known);
     watch("one", (onError) => store.watchOne(id, (fs) => {
       if (fs) setFs(fs);
-      else deselect({ tone: "warn", text: errorMessage({ code: "not-found" }) });
+      else selectedIsGone();
     }, onError));
     watch("answers", (onError) => store.watchAnswers(id, (answers) => set({ answers }), onError));
   }
@@ -96,7 +122,11 @@ export function createSession({ classId, onChange, store = fragaData, memory = w
     watch("list", (onError) => store.watchList(classId, (list, { offline }) => {
       const first = state.list === null && list !== null;
       set({ list, offline });
-      if (!first || offs.has("one")) return;
+      if (selectedId) {
+        if (list && !offline && !list.some((fs) => fs.id === selectedId)) selectedIsGone();
+        return;
+      }
+      if (!first) return;
       // Första gången: fortsätt där läraren var, annars den öppna frågan.
       const wanted = list.find((fs) => fs.id === memory.selected.get(classId))
         ?? groupList(list.filter((fs) => fs.status === STATUS.OPPEN))[0]?.items[0];
@@ -135,10 +165,10 @@ export function createSession({ classId, onChange, store = fragaData, memory = w
     select,
 
     retry() {
-      const id = memory.selected.get(classId);
-      set({ watchError: null, notice: null });
+      if (!alive) return;
+      set({ notice: null });
       start();
-      if (id) select(id);
+      if (selectedId) select(selectedId);
     },
 
     async create(input, { open }) {
@@ -190,11 +220,12 @@ export function createSession({ classId, onChange, store = fragaData, memory = w
 
     /** Allt vyn ritar. Räknas om ur svaren varje gång; inga uid följer med. */
     snapshot() {
-      const { list, offline, students, fs, answers, screen, busy, notice, watchError } = state;
+      const { list, offline, students, fs, answers, screen, busy, notice } = state;
       const outdated = needsUpdate(fs);
       const counted = fs && answers && !outdated;
       return {
-        loading: list === null, groups: groupList(list), offline, busy, notice, watchError,
+        loading: list === null, groups: groupList(list), offline, busy, notice,
+        watchError: errors.get("list") ?? [...errors.values()][0] ?? null,
         fs, screen, outdated,
         summary: counted ? sammanstallFragestund(fs.fragor, answers) : null,
         answered: counted ? countAnswered(answers, fs.fragor, students) : null,

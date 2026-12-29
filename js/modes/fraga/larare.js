@@ -42,7 +42,12 @@ function paint(el, html) {
   if (key) el.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
-export function createBoard(host, { classId }) {
+/**
+ * `host` återanvänds av nästa tavla (Byt klass → Avbryt), så lyssnaren på den
+ * tas bort i destroy(). sessionOptions: bara för tester.
+ */
+export function createBoard(host, { classId, ...sessionOptions }) {
+  const listening = new AbortController();
   host.innerHTML = `
     <form class="fraga-quick" novalidate>
       <label for="fraga-quick">Snabbfråga</label>
@@ -81,7 +86,7 @@ export function createBoard(host, { classId }) {
   let shownResult = null; // det som är ritat i resultatet
 
   let session = null; // render() kan anropas redan medan sessionen startar
-  session = createSession({ classId, onChange: render });
+  session = createSession({ ...sessionOptions, classId, onChange: render });
 
   // ---- Ritning ----
 
@@ -170,7 +175,7 @@ export function createBoard(host, { classId }) {
       case "new": openForm(newForm()); break;
       case "edit": {
         const { fs } = session.snapshot();
-        openForm(formFromSaved(fs), fs.id);
+        if (fs) openForm(formFromSaved(fs), fs.id);
         break;
       }
       // Ett dubbelklick får inte öppna och sedan stänga: knappen byter handling.
@@ -182,12 +187,13 @@ export function createBoard(host, { classId }) {
       case "next": session.step(1); break;
       case "retry-watch": session.retry(); break;
     }
-  });
+  }, { signal: listening.signal });
 
   render();
 
   return {
     destroy() {
+      listening.abort();
       session.destroy();
       host.innerHTML = "";
     },

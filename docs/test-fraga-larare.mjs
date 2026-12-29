@@ -7,6 +7,10 @@
  *   - den öppna frågan väljs, "X av Y har svarat" och resultatet följer svaren
  *   - lyssnarna: två för klassen + två för vald frågestund, aldrig fler, och
  *     inga kvar efter byte och destroy()
+ *   - efter destroy() startar sessionen inga lyssnare och rör inte minnet, och
+ *     en gammal tavla på samma yta svarar inte på klick
+ *   - raderad fråga ("finns inte längre") skiljs från förlorad klass, fast
+ *     reglerna svarar permission-denied på båda
  *   - elevskärmens samlade tillstånd (vald, fråga, dolt) minns över lägesbyten
  *   - misslyckad publicering syns och går att försöka igen
  *   - nekade skrivningar och nekade lyssnare blir vänlig text, aldrig undantag
@@ -32,6 +36,7 @@ console.warn = () => {}; // väntade varningar i felfallen
 
 const { createFragaData } = await import("../js/modes/fraga/fraga-data.js");
 const { createSession } = await import("../js/modes/fraga/session.js");
+const { createBoard } = await import("../js/modes/fraga/larare.js");
 const {
   answeredText, countAnswered, formFromSaved, formFromTemplate, groupList, needsUpdate, newForm, stepIndex, TEMPLATES,
 } = await import("../js/modes/fraga/logik.js");
@@ -47,13 +52,27 @@ const three = validateFragestund({
   classId: "4b", fragor: TEMPLATES.map((t) => formFromTemplate(t.id).fragor[0]),
 }).value.fragor;
 
+/** En yta utan DOM för createBoard: en riktig EventTarget, resten är attrapper. */
+function fakeHost() {
+  const stub = () => ({
+    dataset: {}, elements: { text: { value: "" } }, addEventListener() {}, contains: () => false,
+    setAttribute() {}, removeAttribute() {}, replaceChildren() {}, focus() {}, querySelector: stub,
+  });
+  globalThis.document = { activeElement: null, createElement: () => ({ setAttribute() {}, append() {} }) };
+  const host = new EventTarget();
+  host.querySelector = stub;
+  let button;
+  host.closest = () => button; // e.target är ytan; knappen är den som klickas
+  return { host, click(dataset) { button = { dataset }; host.dispatchEvent(new Event("click")); } };
+}
+
 const live = [];
 function setup(docs = {}, { memory = { selected: new Map(), screens: new Map() }, ...over } = {}) {
   const fake = createFakeFragestunder({ docs: {
     "classes/4b": { studentIds: Array.from({ length: 24 }, (_, i) => `elev${i + 1}`) }, ...docs,
   } });
   const open = () => {
-    const session = createSession({ classId: "4b", store: createFragaData(fake.connection), memory, ...over });
+    const session = createSession({ classId: "4b", store: createFragaData(fake.connection), memory, deniedWaitMs: 1, ...over });
     live.push(session);
     return session;
   };
@@ -107,6 +126,68 @@ const withSelected = (id) => [...CLASS_LISTENERS, `fragestunder/${id}`, `fragest
   session.destroy();
   assert.equal((await pending).ok, true);
   assert.deepEqual(fake.listeners(), []);
+}
+
+{
+  // En avslutad session rör varken lyssnarna eller minnet som nästa session delar.
+  const { fake, session, memory, open } = setup({ "fragestunder/a": doc({ fragor: three }), "fragestunder/b": doc() });
+  await settle();
+  session.select("a");
+  await settle();
+  session.destroy();
+  const next = open();
+  await settle();
+  next.toggleHidden();
+  next.select("b");
+  await settle();
+  const before = structuredClone([...memory.selected, ...memory.screens]);
+  session.toggleHidden();
+  session.step(1);
+  session.select("a");
+  session.retry();
+  assert.equal((await session.quick("Från en död session?")).ok, false);
+  await settle();
+  assert.deepEqual([...memory.selected, ...memory.screens], before);
+  assert.deepEqual(fake.listeners(), withSelected("b"), "bara den levande sessionens");
+  next.select("a");
+  assert.equal(next.snapshot().screen.dolt, true, "det dolda resultatet är fortfarande dolt");
+  next.destroy();
+  assert.deepEqual(fake.listeners(), []);
+}
+{
+  // Samma sak genom tavlan: Byt klass → Avbryt ger en ny tavla på SAMMA yta.
+  const { fake, session, memory } = setup({ "fragestunder/a": doc({ fragor: three }), "fragestunder/b": doc() });
+  session.destroy();
+  const { host, click } = fakeHost();
+  const mount = () => createBoard(host, {
+    classId: "4b", store: createFragaData(fake.connection), memory, deniedWaitMs: 1,
+  });
+  const boards = [mount()];
+  await settle();
+  for (let i = 0; i < 2; i++) { boards.at(-1).destroy(); boards.push(mount()); await settle(); }
+
+  const dolt = (id) => memory.screens.get(id)?.dolt;
+  click({ select: "a" });
+  await settle();
+  click({ act: "hide" });
+  click({ act: "next" });
+  assert.deepEqual(memory.screens.get("a"), { fsId: "a", index: 1, dolt: true }, "ett klick räknas en gång");
+  click({ select: "b" });
+  await settle();
+  click({ act: "hide" });
+  assert.deepEqual([dolt("a"), dolt("b")], [true, true], "att dölja b visar inte a");
+  assert.deepEqual(fake.listeners(), withSelected("b"));
+
+  fake.remove("fragestunder/b");
+  await settle();
+  click({ act: "edit" }); // ingen fråga vald: inget händer
+  click({ act: "retry-watch" });
+  await settle();
+  assert.deepEqual(fake.listeners(), CLASS_LISTENERS);
+  boards.at(-1).destroy();
+  click({ act: "retry-watch" });
+  await settle();
+  assert.deepEqual(fake.listeners(), [], "inga lyssnare kvar, och ingen startar igen");
 }
 
 // ---- Skapa → öppna → stäng → öppna igen, via sessionen ----
@@ -187,6 +268,7 @@ const withSelected = (id) => [...CLASS_LISTENERS, `fragestunder/${id}`, `fragest
   assert.equal(session.snapshot().fs.status, "oppen");
 
   fake.breakListener("fragestunder/a/svar");
+  await settle();
   assert.match(session.snapshot().watchError, /visar inte klassens frågor/);
   session.retry();
   await settle();
@@ -198,6 +280,61 @@ const withSelected = (id) => [...CLASS_LISTENERS, `fragestunder/${id}`, `fragest
   assert.equal(session.snapshot().fs, null);
   assert.match(session.snapshot().notice.text, /finns inte längre/);
   assert.deepEqual(fake.listeners(), CLASS_LISTENERS);
+  session.destroy();
+}
+{
+  // Raderad i Pluggporten: reglerna nekar frågans egen lyssnare, FÖRE eller efter
+  // att listan släpper den. Aldrig felet om klassen, inte ens en kort stund.
+  for (const deniedFirst of [true, false]) {
+    const errors = [];
+    const { fake, session } = setup({ "fragestunder/a": doc() }, {
+      deniedWaitMs: 40, onChange: () => errors.push(live.at(-1)?.snapshot().watchError ?? null),
+    });
+    await settle();
+    if (deniedFirst) { fake.breakListener("fragestunder/a"); await settle(); }
+    fake.docs.delete("fragestunder/a");
+    fake.put("classes/4b", fake.docs.get("classes/4b")); // listan och de andra får veta
+    if (!deniedFirst) fake.breakListener("fragestunder/a");
+    await settle();
+    const s = session.snapshot();
+    assert.deepEqual([s.fs, s.watchError, s.notice?.text], [null, null, "Frågan finns inte längre i Pluggporten."]);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.ok(errors.every((e) => e === null), "inget fel om klassen, varken före eller efter");
+    assert.deepEqual(fake.listeners(), CLASS_LISTENERS);
+    session.destroy();
+  }
+}
+{
+  // Klassen borttagen från kontot: allt nekas, och då är det DET felet som visas.
+  const { fake, session } = setup({ "fragestunder/a": doc() });
+  await settle();
+  for (const path of ["fragestunder/a", "fragestunder/a/svar", "fragestunder"]) fake.breakListener(path);
+  await settle();
+  assert.match(session.snapshot().watchError, /visar inte klassens frågor/);
+  assert.equal(session.snapshot().notice, null);
+  session.destroy();
+}
+{
+  // Bara frågans egen lyssnare nekas och listan har den kvar → samma fel, efter väntan.
+  const { fake, session } = setup({ "fragestunder/a": doc() });
+  await settle();
+  fake.breakListener("fragestunder/a");
+  assert.equal(session.snapshot().watchError, null);
+  await settle();
+  assert.match(session.snapshot().watchError, /visar inte klassens frågor/);
+  session.destroy();
+}
+{
+  // Utan nät kan listan vara ofullständig. Då är frågan inte borttagen.
+  const { fake, session } = setup({ "fragestunder/a": doc(), "fragestunder/b": doc({ oppnad: at(0) }) });
+  await settle();
+  fake.docs.delete("fragestunder/a");
+  fake.setOnline(false);
+  await settle();
+  assert.deepEqual([session.snapshot().fs?.id, session.snapshot().offline], ["a", true]);
+  fake.setOnline(true);
+  await settle();
+  assert.equal(session.snapshot().fs, null, "listan från servern avgör");
   session.destroy();
 }
 {
