@@ -188,11 +188,36 @@ själv ur samma lagring. `rev` ordnar bussen mot storage-eventet som hos
 Skrivtavlan. Elevskärmen får bara mötets innehåll — aldrig arkivet, mallen
 eller lärarens kontroller.
 
+Fråga klassen (`js/modes/fraga.js`, issue #159) skickar den UTSKICKADE
+frågan (issue #88) ur lärarfönstret. Svaren bor i Pluggporten och får inte
+sparas här, så en omladdad elevskärm kan inte läsa dem ur datalagret. Den
+frågar i stället lärarfönstret:
+
+```js
+ctx.sync.publish("fraga:visa", {                   // lärare → elev
+  frageText, typ, stil, minEtikett, maxEtikett,    // stil + etiketter: bara Tyck till, annars null
+  sammanstallning,                                 // null när resultatet är dolt
+  antalSvar, antalElever,                          // null när siffrorna saknas
+  dolt, index, totalt,                             // index räknas från 0
+});
+ctx.sync.publish("fraga:visa", null);              // inget att visa → väntebild
+ctx.sync.publish("fraga:behover");                 // elev → lärare: skicka bilden igen
+```
+
+Fälten byggs ett och ett i `js/modes/fraga/elevskarm.js`: aldrig uid, namn
+eller svarsdokument. Nya siffror samlas i 300 ms; dölj, visa och bläddra går
+direkt. Vilken fråga som är utskickad, vilket nummer som visas, om resultatet
+är dolt och textstorleken (S/M/L) ligger i localStorage
+(`js/lib/fraga-skarm.js`) och delas mellan fönstren. `dolt` läses därifrån i
+sändögonblicket, så ett dolt resultat förblir dolt vid omladdning, lägesbyte
+och med två lärarfönster. En fråga som inte är öppnad ger väntebilden.
+
 Regler:
 
 1. Payload = ren JSON (structured clone — inga funktioner/DOM-noder).
 2. **Lärarvyn publicerar, elevvyn lyssnar.** Elevvyn publicerar aldrig
-   lägeshändelser (den har inga kontroller).
+   lägeshändelser (den har inga kontroller). Undantag: `fraga:behover`,
+   som bara ber om en bild.
 3. Räkna med att elevskärmen kan ha missat allt (nyss öppnad):
    persistenta saker läses ur datalagret vid mount; rent efemära
    händelser får läraren skicka om vid behov (eller läget spara sitt

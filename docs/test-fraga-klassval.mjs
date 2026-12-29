@@ -19,6 +19,7 @@ globalThis.localStorage = fakeLocalStorage();
 globalThis.window = new EventTarget();
 globalThis.document = { activeElement: null };
 Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true, writable: true });
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 console.warn = () => {};
 
 const { classLinkDocId, fragaSettingsPath, linkedClassId, saveClassLink } = await import("../js/lib/fraga.js");
@@ -70,21 +71,27 @@ function fakeEl() {
   };
   return { innerHTML: "", step, querySelector: () => step };
 }
-const activeClass = { id: "k4b", name: "4B" };
+const published = [];
+const ctx = {
+  data, activeClass: { id: "k4b", name: "4B" },
+  store: { get: () => ({ classId: "k4b" }), set() {} },
+  sync: { publish: (type) => published.push(type), on: () => () => {} },
+};
 
 {
   const el = fakeEl();
   localStorage.setItem(PLUGGPORTEN_SESSION_KEY, "{}");
-  await fraga.mount(el, { view: "student", data, activeClass });
+  await fraga.mount(el, { ...ctx, view: "student" });
   assert.match(el.innerHTML, /Frågan visas här om en stund/);
   assert.ok(!/<(button|input|form)/.test(el.innerHTML), "inga lärarkontroller på elevskärmen");
   assert.equal(pluggporten.state.status, "signedOut", "elevvyn rör inte kopplingen");
+  assert.deepEqual(published, ["fraga:behover"], "elevskärmen ber lärarfönstret om bilden");
   await fraga.unmount();
   localStorage.removeItem(PLUGGPORTEN_SESSION_KEY);
 }
 {
   const el = fakeEl();
-  void fraga.mount(el, { view: "teacher", data, activeClass });
+  void fraga.mount(el, { ...ctx, view: "teacher" });
   assert.equal(el.step.dataset.step, "login", "ritas direkt, utan att vänta");
   assert.match(el.step.innerHTML, /Koppla Pluggporten/);
   await fraga.unmount();
@@ -93,7 +100,7 @@ const activeClass = { id: "k4b", name: "4B" };
   // Sparad session men ingen kontakt (SDK:n går inte att ladda i Node).
   localStorage.setItem(PLUGGPORTEN_SESSION_KEY, "{}");
   const el = fakeEl();
-  void fraga.mount(el, { view: "teacher", data, activeClass });
+  void fraga.mount(el, { ...ctx, view: "teacher" });
   assert.equal(el.step.dataset.step, "connecting");
   await settle();
   await settle();

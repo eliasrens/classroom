@@ -117,8 +117,8 @@ och stänga går alltid.
 `screen = { fsId, index, dolt }`. T4 publicerar utifrån `snapshot()`, som har
 `screen`, `fs`, `summary`, `answered` och `students` (de tre sista utan uid).
 `fs` är hela dokumentet med lärarens uid och får aldrig skickas som det är.
-`screen` ligger kvar i minnet över lägesbyten, så ett dolt resultat förblir
-dolt. En
+`screen` sparas i webbläsaren (`js/lib/fraga-skarm.js`), så ett dolt resultat
+förblir dolt vid lägesbyte, omladdning och med två lärarfönster. En
 frågestund med `visning: "tyst"` (valt i Pluggporten) börjar dold.
 
 **Räknaren** räknar som Pluggporten: bara elever som går i klassen nu.
@@ -140,6 +140,15 @@ och `fkp-*` på projektorn; stilarna skrivs i `css/modes/`.
 - När `dolt` är sant är `sammanstallning` `null`. Dölj slår igenom direkt; en
   väntande debounce får inte skicka ett gammalt synligt resultat efteråt.
 - En omladdad elevskärm skickar `fraga:behover` och får svar direkt.
+- **Vad som är utskickat:** bara frågestunden läraren tryckte "Visa på
+  elevskärm" på (issue #88). Väljer läraren en annan står bilden kvar, utan
+  nya siffror, tills läraren trycker igen eller väljer tillbaka. En fråga som
+  inte är öppnad ger väntebilden och kommer fram när den öppnas.
+- **Läraren i ett annat läge:** lyssnarna är avslutade, så siffrorna står
+  still, men en omladdad elevskärm får ändå den senaste bilden. Samma sak
+  gäller "Helskärm här".
+- **S/M/L** väljs i lärarvyn ("Elevskärmens text") och gäller den här datorn.
+  Får bilden inte plats krymps den.
 - Bilden: frågan stort, "Svara i Pluggporten → Fråga klassen", sedan staplar
   (Rösta), ordmoln (Önska) eller fördelning + medel med smileys/stjärnor och
   etiketter (Tyck till). Dolt läge visar bara "17 har svarat".

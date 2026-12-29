@@ -40,6 +40,8 @@ export default {
    * event-lyssnare utanför el. Routern tömmer el efteråt.
    * Registrera städningen INNAN du startar något (inte sist i mount):
    * unmount anropas även för ett läge vars mount kraschade/hängde halvvägs.
+   * Enda undantaget: Fråga klassens sändare till elevskärmen (issue #159)
+   * lever så länge fönstret, för att svara en omladdad elevskärm.
    */
   async unmount() {},
 

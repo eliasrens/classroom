@@ -468,6 +468,14 @@ teachers/{uid}/settings/fraga-{classId} — Fråga klassens klasskoppling (issue
                        frågan igen. Svaren ligger kvar i Pluggportens Firebase
                        och sparas aldrig här.
 
+localStorage classroom:fraga:skarm — vad Fråga klassen visar på elevskärmen
+                       (issue #159, js/lib/fraga-skarm.js). Bara den här
+                       datorn, aldrig Firestore. Inga svar, texter eller uid.
+  visas              — frågestunden (id i Pluggporten) som är utskickad, eller null
+  skarmar            — { [frågestundens id]: { index, dolt } }: vilken fråga
+                       som visas och om resultatet är dolt
+  storlek            — textstorleken på elevskärmen: "s" | "m" | "l"
+
 teachers/{uid}/classes/{classId}/lessonPlans/{planId}
                      — lektionsplanering (Läge 2). PRIVAT per lärare:
                        ligger under lärarens uid, inte under den delade

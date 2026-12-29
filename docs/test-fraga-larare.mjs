@@ -423,7 +423,7 @@ for (const file of readdirSync(folder)) {
 // Själva läget skriver bara klasskopplingen till datalagret, och tavlan får aldrig tag i det.
 const mode = readFileSync(new URL("../js/modes/fraga.js", import.meta.url), "utf8");
 assert.deepEqual([...mode.matchAll(/data\.(put|patch|remove)|saveClassLink\(/g)].map((m) => m[0]), ["saveClassLink("]);
-assert.match(mode, /createBoard\(boardEl, \{ classId \}\)/);
+assert.match(mode, /createBoard\(boardEl, \{ classId, onSnapshot \}\)/);
 
 // ---- Ren logik ----
 

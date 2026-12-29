@@ -6,10 +6,13 @@
  * live-resultat, eller formuläret (formular.js).
  *
  * Tavlan ritar bara det som session.js säger. Lyssnarna, skrivningarna och
- * elevskärmens tillstånd (dolt, vilken fråga) bor där.
+ * elevskärmens tillstånd (dolt, vilken fråga) bor där. Varje ny bild går också
+ * till onSnapshot, som skickar den till elevskärmen (js/modes/fraga.js).
  */
 
 import { icon } from "../../lib/icons.js";
+import { screenState } from "../../lib/fraga-skarm.js";
+import { SIZES, SIZE_LABELS } from "../../widgets/registry.js";
 import { GRANS } from "../../vendor/pluggporten-fraga/delat.js";
 import { STATUS } from "../../vendor/pluggporten-fraga/fraga-modell.js";
 import { fragetyp } from "../../vendor/pluggporten-fraga/fragetyper.js";
@@ -46,7 +49,7 @@ function paint(el, html) {
  * `host` återanvänds av nästa tavla (Byt klass → Avbryt), så lyssnaren på den
  * tas bort i destroy(). sessionOptions: bara för tester.
  */
-export function createBoard(host, { classId, ...sessionOptions }) {
+export function createBoard(host, { classId, onSnapshot, ...sessionOptions }) {
   const listening = new AbortController();
   host.innerHTML = `
     <form class="fraga-quick" novalidate>
@@ -93,6 +96,7 @@ export function createBoard(host, { classId, ...sessionOptions }) {
   function render() {
     const s = session?.snapshot();
     if (!s) return;
+    onSnapshot?.(s);
     paint(listEl, listMarkup(s, !form));
     noticeEl.hidden = !!form;
     paint(form?.noticeEl ?? noticeEl, noticeMarkup(s));
@@ -185,6 +189,7 @@ export function createBoard(host, { classId, ...sessionOptions }) {
       case "hide": session.toggleHidden(); break;
       case "prev": session.step(-1); break;
       case "next": session.step(1); break;
+      case "size": screenState.setSize(button.dataset.size); render(); break;
       case "retry-watch": session.retry(); break;
     }
   }, { signal: listening.signal });
@@ -192,6 +197,7 @@ export function createBoard(host, { classId, ...sessionOptions }) {
   render();
 
   return {
+    snapshot: () => session.snapshot(),
     destroy() {
       listening.abort();
       session.destroy();
@@ -250,6 +256,14 @@ function previewMarkup(q) {
   return "";
 }
 
+/** Textstorleken på elevskärmen: S/M/L som på Morgonskärmen. */
+const sizeMarkup = () => `
+  <span class="fraga-size" role="group" aria-label="Textstorlek på elevskärmen">
+    <span aria-hidden="true">Elevskärmens text</span>
+    ${SIZES.map((size) => `<button type="button" class="btn" data-act="size" data-size="${size}" data-key="size-${size}"
+      aria-label="Storlek ${SIZE_LABELS[size]}" aria-pressed="${size === screenState.size}">${SIZE_LABELS[size]}</button>`).join("")}
+  </span>`;
+
 function headMarkup(s) {
   const { fs, screen, busy, outdated, unpublished } = s;
   const total = fs.fragor.length;
@@ -273,6 +287,7 @@ function headMarkup(s) {
           <span aria-live="polite">Fråga ${screen.index + 1} av ${total}</span>
           <button type="button" class="btn btn--icon" data-act="next" data-key="next" aria-label="Nästa fråga" ${screen.index === total - 1 ? "disabled" : ""}>${icon("chevron-right")}</button>
         </span>` : ""}
+      ${prepared ? "" : sizeMarkup()}
     </div>
     ${screen.dolt && !prepared ? `<p class="fraga__hint">Resultatet är dolt på elevskärmen.</p>` : ""}
     ${unpublished ? `

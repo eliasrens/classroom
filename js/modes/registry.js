@@ -111,8 +111,9 @@ export const MODE_ALIASES = {
  * listorna, frånvaron eller "Redan dragna".
  * "karta" (Tankekarta) visar bara rubriken och bubblorna läraren själv
  * skriver — aldrig kartlistan, namnen i listan eller kontrollerna.
- * "fraga" (Fråga klassen) visar bara en väntebild — elevskärmen har ingen
- * koppling till Pluggporten och startar den aldrig.
+ * "fraga" (Fråga klassen) visar bara frågan och sammanställningen som
+ * lärarfönstret skickar — aldrig vem som svarat, och inget dolt resultat.
+ * Elevskärmen har ingen koppling till Pluggporten och startar den aldrig.
  * "klassrad" (Klassråd) visar bara det utskickade klassrådets huvud (datum,
  * vecka, ordförande, sekreterare), punkterna och anteckningarna — aldrig
  * arkivet, mallen eller några kontroller.
