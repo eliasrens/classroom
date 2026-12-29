@@ -36,6 +36,7 @@ const DENIED_WAIT_MS = 1500; // så länge får listan på sig att visa att frå
 const windowMemory = {
   selected: new Map(), screens: screenState.screens,
   presentedId: () => screenState.presentedId, subscribe: screenState.subscribe,
+  isLost: screenState.isLost, hideUnknown: screenState.hideUnknown,
 };
 
 export function createSession({
@@ -88,7 +89,8 @@ export function createSession({
 
   /** Det sparade gäller före det vi minns: ett annat fönster kan ha dolt resultatet. */
   function currentScreen(fs) {
-    const screen = memory.screens.get(fs.id) ?? { fsId: fs.id, index: 0, dolt: fs.visning === VISNING.TYST };
+    const screen = memory.screens.get(fs.id)
+      ?? { fsId: fs.id, index: 0, dolt: fs.visning === VISNING.TYST || memory.isLost?.() === true };
     return { ...screen, index: stepIndex(screen.index, 0, fs.fragor.length) };
   }
 
@@ -126,6 +128,7 @@ export function createSession({
   function start() {
     watch("list", (onError) => store.watchList(classId, (list, { offline }) => {
       const first = state.list === null && list !== null;
+      if (list) memory.hideUnknown?.(list.map((fs) => fs.id));
       set({ list, offline });
       if (selectedId) {
         if (list && !offline && !list.some((fs) => fs.id === selectedId)) selectedIsGone();

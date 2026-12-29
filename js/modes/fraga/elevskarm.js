@@ -87,10 +87,12 @@ export function createPublisher({ bus, state, classId, delayMs = DELAY_MS }) {
   function outgoing() {
     if (!current || current.cid !== classId() || current.fsId !== state.presentedId) return undefined;
     const { fsId, payload } = current;
-    const saved = payload && state.screens.get(fsId);
-    if (!saved) return payload;
+    if (!payload) return payload;
+    const hidden = { ...payload, dolt: true, sammanstallning: null };
+    const saved = state.screens.get(fsId);
+    if (!saved) return state.isLost() ? hidden : payload;
     if (stepIndex(saved.index, 0, payload.totalt) !== payload.index) return undefined; // bläddrat i ett annat fönster
-    return saved.dolt ? { ...payload, dolt: true, sammanstallning: null } : payload;
+    return saved.dolt ? hidden : payload;
   }
 
   function send({ force = false } = {}) {
@@ -108,6 +110,7 @@ export function createPublisher({ bus, state, classId, delayMs = DELAY_MS }) {
   bus.on(SHOW, ({ payload }) => {
     sent = JSON.stringify(payload);
     if (!live) { cancel(); current = null; }
+    if (payload?.dolt) state.hideUnsaved();
   });
 
   return {

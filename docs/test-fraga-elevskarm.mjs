@@ -27,7 +27,7 @@ const { createSession } = await import("../js/modes/fraga/session.js");
 const { formFromTemplate, TEMPLATES } = await import("../js/modes/fraga/logik.js");
 const { buildPayload, createPublisher, NEEDS, SHOW } = await import("../js/modes/fraga/elevskarm.js");
 const { countText } = await import("../js/modes/fraga/elevvy.js");
-const { createScreenState, SCREEN_KEY } = await import("../js/lib/fraga-skarm.js");
+const { createScreenState, SCREEN_KEY, USED_KEY } = await import("../js/lib/fraga-skarm.js");
 const { validateFragestund } = await import("../js/vendor/pluggporten-fraga/fraga-modell.js");
 const { KARNA_VERSION } = await import("../js/vendor/pluggporten-fraga/delat.js");
 
@@ -67,11 +67,14 @@ function browser(docs = { "fragestunder/a": doc() }) {
 
   function teacher({ cid = "k4b" } = {}) {
     const win = openWindow();
-    const state = createScreenState({ storage: () => storage, events: win.events });
+    let full = false; // fönstret kan läsa och ta bort, men inte spara
+    const own = { ...storage, setItem(k, v) { if (full) throw new Error("QuotaExceededError"); storage.setItem(k, v); } };
+    const state = createScreenState({ storage: () => own, events: win.events });
     const chosen = { cid };
     const publisher = createPublisher({ bus: win.bus, state, classId: () => chosen.cid, delayMs: DELAY });
     const memory = {
       selected: new Map(), screens: state.screens, presentedId: () => state.presentedId, subscribe: state.subscribe,
+      isLost: state.isLost, hideUnknown: state.hideUnknown,
     };
     let session = null;
     const api = {
@@ -87,6 +90,7 @@ function browser(docs = { "fragestunder/a": doc() }) {
       },
       leaveMode() { session.destroy(); session = null; publisher.leave(); },
       present() { publisher.update(cid, session.snapshot(), { present: true }); },
+      setFull(value) { full = value; },
       close() { session?.destroy(); session = null; windows.delete(win); },
       /** Storage-eventet når fönstret (webbläsaren skickar det lite senare). */
       storageEvent() { win.events.dispatchEvent(Object.assign(new Event("storage"), { key: SCREEN_KEY })); },
@@ -252,7 +256,7 @@ function browser(docs = { "fragestunder/a": doc() }) {
   for (const p of seen.slice(from)) assert.deepEqual([p.dolt, p.sammanstallning], [true, null]);
 
   // Det sparade: bara id, index och dolt.
-  assert.equal(storage.length, 1);
+  assert.deepEqual([storage.length, storage.getItem(USED_KEY)], [2, "1"]);
   assert.deepEqual(JSON.parse(storage.getItem(SCREEN_KEY)), { visas: "a", skarmar: { a: { index: 1, dolt: true } } });
 
   second.session.toggleHidden();
@@ -320,13 +324,112 @@ function browser(docs = { "fragestunder/a": doc() }) {
   assert.deepEqual(reloadStudent(), [], "den sparade bilden ersattes av det andra fönstrets");
 }
 {
-  // Webbläsaren kan inte spara (full lagring): dölj gäller ändå i fönstret.
-  const full = fakeLocalStorage();
-  full.setItem(SCREEN_KEY, JSON.stringify({ skarmar: { a: { index: 0, dolt: false } } }));
-  full.setItem = () => { throw new Error("QuotaExceededError"); };
-  const state = createScreenState({ storage: () => full });
+  // Går varken att spara eller ta bort: dölj gäller ändå i fönstret.
+  const locked = fakeLocalStorage();
+  locked.setItem(SCREEN_KEY, JSON.stringify({ skarmar: { a: { index: 0, dolt: false } } }));
+  locked.setItem = locked.removeItem = () => { throw new Error("låst"); };
+  const state = createScreenState({ storage: () => locked });
   state.screens.set("a", { index: 0, dolt: true });
   assert.equal(state.screens.get("a").dolt, true);
+}
+
+// ---- Dölj som inte går att spara (full lagring): dolt, aldrig synligt ----
+
+const allHidden = (pictures) => {
+  for (const p of pictures) assert.deepEqual([p.dolt, p.sammanstallning], [true, null]);
+};
+for (const recovered of [false, true]) {
+  for (const toggledBefore of [false, true]) {
+    // a) Ett fönster: dölj, ladda om. Lagringen är fortfarande full, eller fungerar igen.
+    const { answer, teacher, seen, reloadStudent, storage } = browser({ "fragestunder/a": doc(), "fragestunder/b": doc({ oppnad: at(0) }) });
+    const first = await teacher().openMode();
+    await answer("uid-elev1", { f1: [0] });
+    first.present();
+    if (toggledBefore) { first.session.toggleHidden(); first.session.toggleHidden(); }
+    assert.equal(seen.at(-1).dolt, false);
+    first.setFull(true);
+    const from = seen.length;
+    first.session.toggleHidden();
+    assert.equal(storage.getItem(SCREEN_KEY), null, "den gamla, synliga posten är borta");
+    await answer("uid-elev2", { f1: [0] });
+    await pause(DELAY * 2);
+    allHidden(reloadStudent());
+    first.close();
+
+    const second = teacher();
+    second.setFull(!recovered);
+    await second.openMode();
+    await answer("uid-elev3", { f1: [0] });
+    await pause(DELAY * 2);
+    assert.equal(second.session.snapshot().screen.dolt, true, "läraren ser att det är dolt");
+    second.state.setSize("l"); // en annan sparning får inte göra det synligt
+    second.present();
+    await answer("uid-elev1", { f1: [1] });
+    await pause(DELAY * 2);
+    reloadStudent();
+    second.session.select("b");
+    await settle();
+    second.present();
+    assert.ok(seen.length > from + 2);
+    allHidden(seen.slice(from));
+    second.session.toggleHidden();
+    assert.equal(seen.at(-1).dolt, false, "Visa resultat fungerar även när det inte går att spara");
+    second.close();
+  }
+}
+for (const bothFull of [false, true]) {
+  for (const eventArrives of [false, true]) {
+    // b) Två fönster med samma fråga: dölj i det ena, sedan svarar en elev.
+    const { answer, teacher, seen, reloadStudent } = browser();
+    const a = await teacher().openMode();
+    const b = await teacher().openMode();
+    a.present();
+    b.storageEvent();
+    await answer("uid-elev1", { f1: [0] });
+    await pause(DELAY * 2);
+    a.setFull(true);
+    b.setFull(bothFull);
+    await answer("uid-elev3", { f1: [2] }); // b har en väntande sändning
+    const from = seen.length;
+    a.session.toggleHidden();
+    if (eventArrives) {
+      b.storageEvent();
+      assert.equal(b.session.snapshot().screen.dolt, true, "läraren ser det i båda fönstren");
+    }
+    await pause(DELAY * 2); // den går nu
+    await answer("uid-elev2", { f1: [1] });
+    await pause(DELAY * 2);
+    reloadStudent();
+    assert.ok(seen.length > from + 1);
+    allHidden(seen.slice(from));
+    a.close();
+    b.close();
+  }
+}
+{
+  // Posten är redan förlorad och båda minns "synligt": dölj i det ena når det andra via bussen.
+  const { answer, teacher, seen, reloadStudent } = browser();
+  const a = await teacher().openMode();
+  const b = await teacher().openMode();
+  a.present();
+  b.storageEvent();
+  a.setFull(true);
+  b.setFull(true);
+  for (const t of [a, b]) {
+    if (t.session.snapshot().screen.dolt) t.session.toggleHidden();
+    else { t.session.toggleHidden(); t.session.toggleHidden(); }
+  }
+  a.session.toggleHidden();
+  if (!a.session.snapshot().screen.dolt) a.session.toggleHidden();
+  const from = seen.length;
+  await answer("uid-elev1", { f1: [0] });
+  await pause(DELAY * 2);
+  reloadStudent();
+  assert.equal(b.session.snapshot().screen.dolt, true);
+  assert.ok(seen.length > from);
+  allHidden(seen.slice(from));
+  a.close();
+  b.close();
 }
 
 // ---- Bara det läraren skickat ut ----
@@ -391,6 +494,7 @@ assert.equal(countText({ antalSvar: 17, antalElever: 24, dolt: false }), "17 av 
   state.setSize("l");
   assert.equal(createScreenState({ storage: () => storage }).size, "l", "delas mellan fönstren");
   storage.setItem(SCREEN_KEY, "trasigt{");
+  assert.equal(createScreenState({ storage: () => storage }).isLost(), true, "trasig post: vet inte → dolt");
   assert.deepEqual([createScreenState({ storage: () => storage }).size, createScreenState({ storage: () => storage }).presentedId], ["m", null]);
 }
 

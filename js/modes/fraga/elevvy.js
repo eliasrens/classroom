@@ -22,7 +22,10 @@ import { NEEDS, SHOW } from "./elevskarm.js";
 import { esc } from "./html.js";
 import { answeredText } from "./logik.js";
 
-const FIT_MIN = 0.2; // 50 önskningar à 80 tecken ryms i 800×600
+// Golvet ska aldrig nås: även L ska kunna krympa till det som ryms (längsta
+// frågan och 50 önskningar à 80 tecken i 800×600).
+const FIT_MIN = 0.05;
+const FIT_PRECISION = 0.005;
 
 const waitMarkup = () => `
   <section class="fraga-wait">
@@ -98,7 +101,7 @@ export function mountStudent(el, { bus, initial }, offs) {
     const height = root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
     const fits = () => image.scrollHeight <= height + 1 && image.scrollWidth <= image.clientWidth + 1;
     root.classList.add("is-measuring"); // orden växer med en övergång — mät den färdiga storleken
-    searchScale(1, fits, (k) => root.style.setProperty("--fraga-k", String(k)), { min: FIT_MIN });
+    searchScale(1, fits, (k) => root.style.setProperty("--fraga-k", String(k)), { min: FIT_MIN, precision: FIT_PRECISION });
     void image.offsetHeight; // sista skalan ska gälla innan övergångarna slås på igen
     root.classList.remove("is-measuring");
   }

@@ -15,28 +15,68 @@
  *
  * Läs alltid om härifrån när det gäller `dolt`: ett annat fönster kan ha dolt
  * resultatet innan storage-eventet har hunnit fram.
+ *
+ * GÅR DET INTE ATT SPARA (full lagring) får den gamla posten inte ligga kvar och
+ * säga "synligt". Då tas den bort — det går även när lagringen är full — och en
+ * post som SAKNAS betyder "förlorad": allt räknas som dolt tills läraren trycker
+ * Visa resultat. En egen liten nyckel (USED_KEY) skiljer det från första gången.
  */
 
 import { DEFAULT_SIZE, SIZES } from "../widgets/registry.js";
 
 export const SCREEN_KEY = "classroom:fraga:skarm";
+export const USED_KEY = "classroom:fraga:skarm:finns";
+
+const allHidden = (state) => ({
+  ...state,
+  skarmar: Object.fromEntries(Object.entries(state.skarmar ?? {}).map(([id, s]) => [id, { ...s, dolt: true }])),
+});
 
 // storage/events: bara för tester.
 export function createScreenState({ storage = () => globalThis.localStorage, events = globalThis.window } = {}) {
-  let memory = {};      // när webbläsaren inte kan spara
-  let useMemory = false;
+  const subscribers = new Set();
+  let memory = {};    // det senast kända, när posten saknas
+  let mine = false;   // memory är lärarens val i DET HÄR fönstret, som inte gick att spara
+  let stale = null;   // en gammal post som inte ens gick att ta bort
+
+  const getItem = (key) => { try { return storage().getItem(key); } catch { return null; } };
+
+  /** Det sparade, eller null när posten saknas eller är trasig. */
+  function saved() {
+    const text = getItem(SCREEN_KEY);
+    if (text === null || text === stale) return null;
+    try { return JSON.parse(text); } catch { return null; }
+  }
 
   function read() {
-    if (useMemory) return memory;
-    try { return JSON.parse(storage().getItem(SCREEN_KEY)) ?? {}; } catch { return memory; }
+    const state = saved();
+    if (state) { mine = false; memory = state; } else if (!mine) memory = allHidden(memory);
+    return memory;
+  }
+
+  /** → true om det gick att spara */
+  function save(state) {
+    try {
+      storage().setItem(SCREEN_KEY, JSON.stringify(state));
+      storage().setItem(USED_KEY, "1");
+      stale = null;
+      return true;
+    } catch {
+      try { storage().removeItem(SCREEN_KEY); } catch { /* stale nedan */ }
+      stale = getItem(SCREEN_KEY);
+      return false;
+    }
   }
 
   function write(patch) {
     memory = { ...read(), ...patch };
-    try {
-      storage().setItem(SCREEN_KEY, JSON.stringify(memory));
-      useMemory = false;
-    } catch { useMemory = true; } // annars läses det gamla (synliga) värdet tillbaka
+    mine = !save(memory);
+  }
+
+  /** Vet vi inte vad som var dolt? Första gången skapas posten, och då är svaret nej. */
+  function isLost() {
+    if (saved()) return false;
+    return getItem(USED_KEY) !== null || !save(memory);
   }
 
   return {
@@ -47,6 +87,26 @@ export function createScreenState({ storage = () => globalThis.localStorage, eve
         return Object.hasOwn(all, fsId) ? { fsId, index: all[fsId].index, dolt: all[fsId].dolt } : undefined;
       },
       set(fsId, { index, dolt }) { write({ skarmar: { ...read().skarmar, [fsId]: { index, dolt } } }); },
+    },
+
+    /** Posten är förlorad: en fråga som inte finns i screens räknas som dold. */
+    isLost,
+
+    /** Förlorad post: spara klassens frågor som dolda, så att det gäller även efter nästa sparning. */
+    hideUnknown(fsIds) {
+      if (!isLost()) return;
+      const known = read().skarmar ?? {};
+      const unknown = fsIds.filter((id) => !Object.hasOwn(known, id));
+      if (unknown.length) {
+        write({ skarmar: { ...known, ...Object.fromEntries(unknown.map((id) => [id, { index: 0, dolt: true }])) } });
+      }
+    },
+
+    /** Ett annat fönster dolde resultatet och ingen av oss kan spara det. */
+    hideUnsaved() {
+      if (saved() || !Object.values(read().skarmar ?? {}).some((s) => !s.dolt)) return;
+      memory = allHidden(memory);
+      for (const cb of [...subscribers]) cb();
     },
 
     /** Frågestunden som läraren skickat ut med "Visa på elevskärm", eller null. */
@@ -63,7 +123,11 @@ export function createScreenState({ storage = () => globalThis.localStorage, eve
     subscribe(cb) {
       const onStorage = (e) => { if (e.key === SCREEN_KEY || e.key === null) cb(); };
       events?.addEventListener("storage", onStorage);
-      return () => events?.removeEventListener("storage", onStorage);
+      subscribers.add(cb);
+      return () => {
+        events?.removeEventListener("storage", onStorage);
+        subscribers.delete(cb);
+      };
     },
   };
 }

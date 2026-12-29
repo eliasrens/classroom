@@ -210,7 +210,8 @@ direkt. Vilken fråga som är utskickad, vilket nummer som visas, om resultatet
 är dolt och textstorleken (S/M/L) ligger i localStorage
 (`js/lib/fraga-skarm.js`) och delas mellan fönstren. `dolt` läses därifrån i
 sändögonblicket, så ett dolt resultat förblir dolt vid omladdning, lägesbyte
-och med två lärarfönster. En fråga som inte är öppnad ger väntebilden.
+och med två lärarfönster. Går det inte att spara räknas resultatet som dolt.
+En fråga som inte är öppnad ger väntebilden.
 
 Regler:
 
