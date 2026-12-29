@@ -8,7 +8,9 @@
  *   1–9, 0  byt läge i listans ordning (rutinerna, verktygen, sist
  *         Lärare ▾ — navOrder() i js/modes/registry.js): 1–9 de nio
  *         första, 0 det tionde (issue #125, när Klassråd blev det tionde
- *         läget) — oberoende av vilka lägen läraren fäst i övermenyn
+ *         läget) — oberoende av vilka lägen läraren fäst i övermenyn.
+ *         Lägen med `digit: false` i registret (Fråga klassen, #157) har
+ *         ingen siffra och hoppas över; de nås via menyn
  *   E     öppna/fokusera elevskärmen
  *   ?     visa genvägslistan
  *
@@ -30,7 +32,8 @@ import { navOrder } from "../modes/registry.js";
 export const SHORTCUT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
 /** Lägena som når en siffertangent (1–9, 0), i menyordning. */
-export const shortcutModes = () => navOrder().slice(0, SHORTCUT_KEYS.length);
+export const shortcutModes = () =>
+  navOrder().filter((m) => m.digit !== false).slice(0, SHORTCUT_KEYS.length);
 
 /** Tangenten för läge nummer i (0-baserat) i shortcutModes(). */
 export const shortcutKey = (i) => SHORTCUT_KEYS[i] ?? null;

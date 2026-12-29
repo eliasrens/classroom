@@ -15,6 +15,7 @@
  */
 
 import { serverNow, setServerOffset, clampStamp, clampDocStamps, opBeatsServer } from "../lib/clock.js";
+import { ensureApp } from "../lib/firebase-app.js";
 
 const SDK_BASE = "https://www.gstatic.com/firebasejs/10.12.2";
 const LISTENER_RETRY_MS = 5000;
@@ -61,7 +62,7 @@ export function createFirestoreSync({
     try {
       const [appMod, api] = await loadSdk();
       // Auth-lagret kan redan ha initierat appen — dela instansen.
-      const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(firebaseConfig);
+      const app = ensureApp(appMod, firebaseConfig);
       const db = api.getFirestore(app);
       // Mät servertiden INNAN första pushen, så att kölagda ändringar
       // från en enhet med fel klocka skrivs med rätt tid. Väntar högst

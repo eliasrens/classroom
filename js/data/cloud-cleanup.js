@@ -27,6 +27,7 @@
 
 import { firebaseConfig, isFirebaseConfigured } from "../firebase-config.js";
 import { serverNow } from "../lib/clock.js";
+import { ensureApp } from "../lib/firebase-app.js";
 import { noteStatFor } from "../modes/elever/shared.js";
 
 const SDK_BASE = "https://www.gstatic.com/firebasejs/10.12.2";
@@ -45,7 +46,7 @@ async function firestore() {
     import(`${SDK_BASE}/firebase-app.js`),
     import(`${SDK_BASE}/firebase-firestore.js`),
   ]);
-  const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(firebaseConfig);
+  const app = ensureApp(appMod, firebaseConfig);
   return { fs, db: fs.getFirestore(app) };
 }
 

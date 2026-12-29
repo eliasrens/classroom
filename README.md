@@ -60,6 +60,7 @@ js/
   auth.js               lösenordsväggen (lokalt lösenord eller Firebase Auth)
   store.js              observerbart globalt tillstånd (klass, läge, vy, synk)
   router.js             hashrouter: #/<läge> (lärare), #/elev/<läge> (elevskärm)
+  pluggporten-config.js Pluggportens publika webbconfig (Fråga klassen)
   firebase-config.js    PLATSHÅLLARE — fyll i för molnsynk + Firebase Auth
   data/                 offline-first-datalager (lokalt + Firestore-synk + outbox)
   lib/class-actions.js  klassåtgärder (#34): modell, namnspärr, koppling till klasstatistiken
@@ -83,8 +84,14 @@ js/
                         karta.js = Tankekarta — moln i mitten, bubblor runt om, flera kartor per klass
                         (karta/scene.js = scenen, karta/print.js = utskrift A3/A4, karta/palette.js =
                         färger för bubblor, grenar och molnet, karta/tree.js = grenarnas trädlogik)
+                        fraga.js = Fråga klassen — kopplingen till Pluggporten, där eleverna svarar
                         klassrad.js = Klassråd — dagordning på elevskärmen, anteckningar live, arkiv och mall
                         (klassrad/template-dialog.js = "Redigera mall…")
+  data/pluggporten.js   Fråga klassen: den namngivna Firebase-appen mot Pluggporten (bara lärarfönstret)
+  lib/fraga.js          Fråga klassens logik: kontots klasser, klasskopplingen (bara klass-id)
+  lib/firebase-app.js   hämta rätt Firebase-app på namn (standardappen eller "pluggporten")
+  vendor/pluggporten-fraga/
+                        KOPIA av Pluggportens kärna — ändra aldrig här, synka från pluggportalen
   lib/klassrad.js       klassrådets logik: mallen, mötet, "förra klassrådet", sekreterarens förval, Tab-flödet
   lib/karta-layout.js   tankekartans layout: ringar runt molnet, grenar utåt från sin förälder
                         (radiell trädlayout), inga överlapp, samma bild i alla storlekar
@@ -110,6 +117,8 @@ docs/
   DRIFTSATTNING.md      koppla på Firebase: config, lärarkonton, deploy av regler
   SYNC.md               sync-kontraktet lärare → elevskärm
   DATASKYDD.md          vad som lagras var (elevdata bara lokalt)
+  TILLAGG_FRAGA_KLASSEN_KLASSRUMSVERKTYGET.md
+                        Fråga klassen: hela uppdraget (T2–T5) och hur kärnan synkas
   TESTRUTIN.md          regler för test mot riktig Firestore
   BAKGRUNDER.md         morgonskärmens bakgrundsbilder
   test-*.mjs            testsviterna (rena Node-tester, körs i CI)

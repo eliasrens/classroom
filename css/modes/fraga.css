@@ -1,0 +1,65 @@
+/* ============================================================
+   FRÅGA KLASSEN (issue #157) — kopplingen till Pluggporten.
+
+   Lärarvyn: ett kort i taget (logga in, välj klass, kopplad).
+   Formulärfälten är inloggningens (.auth__field, css/app.css).
+   Elevskärmen: en neutral väntebild i elevtemat.
+   ============================================================ */
+
+.fraga__step {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 34rem;
+  padding: var(--space-4);
+}
+.fraga__step p { margin: 0; }
+
+.fraga__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-l);
+}
+.fraga__title:focus { outline: none; } /* får bara fokus när steget byts */
+.fraga__title svg { flex: none; color: var(--color-accent-text); }
+
+.fraga__form {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.fraga__form .auth__field { width: min(20rem, 100%); }
+
+.fraga__hint,
+.fraga__account { font-size: var(--text-s); color: var(--color-ink-soft); }
+
+.fraga__classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fraga__classes .btn[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.fraga__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- Elevskärmen ---- */
+
+.fraga-wait {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.fraga-wait__icon { font-size: var(--text-giant); line-height: 0; color: var(--color-accent-text); }
+.fraga-wait h1 { margin: 0; font-size: var(--text-3xl); }
+.fraga-wait p { margin: 0; font-size: var(--text-xl); color: var(--color-ink-soft); }
