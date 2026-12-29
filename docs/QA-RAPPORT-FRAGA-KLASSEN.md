@@ -297,8 +297,8 @@ På projektorn visas önskningarna också ordagrant. Det är meningen.
 
 ### 2. Ska texten om "Anonymt" ändras?
 
-I formuläret står det: **"Anonymt: Ingen kan se vem som svarat vad, inte heller
-du."** Inga namn visas, men Pluggporten sparar ändå varje svar under elevens
+Vid rutan **Anonymt** i formuläret står det: **"Ingen kan se vem som svarat vad,
+inte heller du."** Inga namn visas, men Pluggporten sparar ändå varje svar under elevens
 konto-id. Den som kommer åt databasen kan alltså koppla ett svar till en elev.
 
 - **Behåll texten**, om den räcker som beskrivning av vad du ser på skärmen.
