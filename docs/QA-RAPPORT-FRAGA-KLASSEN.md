@@ -13,8 +13,9 @@ alltså en låtsaskopia av databaserna på en dator, med påhittade elever.
 - Inga elevnamn, elev-id eller svar sparas i Klassrumsverktyget. Projektorn får
   bara sammanställningen.
 - **Kvar för dig:** prova en gång på riktigt, med checklistan här nedanför.
-- **En fråga till dig:** ska eleverna få läsa varandras önskningar ordagrant i
-  Pluggporten? Se [Öppen fråga](#öppen-fråga-till-elias).
+- **Två frågor till dig:** ska eleverna få läsa varandras önskningar ordagrant i
+  Pluggporten, och ska texten om "Anonymt" ändras? Se
+  [Öppna frågor](#öppna-frågor-till-elias).
 
 ## Checklista för Elias
 
@@ -32,7 +33,8 @@ Räkna med tio minuter. Gör steg 1–4 utan elever, när den nya versionen är 
 
 **Med klassen**
 
-5. [ ] Klicka på **Öppna elevskärm** och dra fönstret till projektorn.
+5. [ ] Klicka på **Öppna elevskärm** och dra fönstret till projektorn. Använd inte
+   **Helskärm här** om siffrorna ska röra sig: där står de still.
 6. [ ] Skriv en ofarlig fråga i **Snabbfråga**, till exempel "Vad är din
    favoritfrukt?", och tryck Enter.
 7. [ ] Tryck **Visa på elevskärm**. Frågan ska synas på projektorn.
@@ -86,6 +88,8 @@ Tryck **Dölj resultat** innan de börjar svara om du vill läsa igenom först.
   synlig skärm (headless). Projektorfönstret öppnades via sin adress
   (`#/elev/fraga`), inte med knappen **Öppna elevskärm**.
 - Skriptet gjorde 119 kontroller. Alla var godkända i den sista hela körningen.
+- En testare körde sedan ett eget test, se
+  [Kompletterande test](#kompletterande-test).
 
 ## Punkterna i detalj
 
@@ -220,7 +224,8 @@ Bra att veta:
 - **Önskningar** skickas till projektorn som text. Skriver en elev ett namn i en
   önskan syns det där.
 - **"Anonymt"** betyder att namnen inte visas. I Pluggportens databas ligger
-  varje svar ändå under elevens konto-id, även för en anonym fråga.
+  varje svar ändå under elevens konto-id, även för en anonym fråga. Se fråga 2
+  under [Öppna frågor](#öppna-frågor-till-elias).
 
 ## Hittade fel
 
@@ -238,28 +243,47 @@ räcker det troligen att klicka på Fråga klassen igen.
   elevernas resultat. Det kan inte visas igen härifrån förrän Klassrumsverktyget
   är uppdaterat.
 - **Ett halvskrivet frågeformulär försvinner utan varning** om du går därifrån.
-- **Siffrorna på elevskärmen står still** medan du är i ett annat läge. De hinner
+- **Siffrorna på elevskärmen står still** medan du är i ett annat läge, och medan
+  du använder **Helskärm här**. Det gäller även en separat elevskärm. De hinner
   ikapp när du kommer tillbaka.
 - **Bara de 50 vanligaste önskningarna** ritas på elevskärmen.
 - **Mycket långa frågor eller väldigt många önskningar** ger mycket liten text.
 - **Om webbläsaren inte kan spara** (till exempel full lagring) kan ett dolt
   resultat i sällsynta fall synas när du har två lärarfönster öppna.
 
+## Kompletterande test
+
+En annan AI-agent (testaren) körde det här efteråt, också mot emulatorerna. Allt
+var OK, utom att siffrorna står still i **Helskärm här** (se Kända begränsningar).
+
+- **Öppna elevskärm** med den riktiga knappen. **Helskärm här**: ett dolt resultat
+  förblir dolt, och Esc går tillbaka.
+- Storlekarna **S, M och L** för alla tre frågetyperna i 1280×720. Valet finns kvar
+  efter omladdning.
+- **Ljust tema** i lärarvyn, formuläret och på projektorn (granskat med ögonen).
+- **Två lärarfönster:** dölj, visa och bläddring följer med i båda. Nya svar visade
+  aldrig ett dolt resultat.
+- **Resultatet nekas efter att frågan stängts:** vänligt fel, frågan är stängd och
+  eleven ser inget resultat. **Visa det för eleverna** fungerade sedan.
+- **En fråga från en nyare version:** "Uppdatera Klassrumsverktyget", inga siffror i
+  något fönster, och inget resultat publiceras när frågan stängs.
+- **Det som redan används** gav samma resultat på `main` och i den här versionen:
+  inloggning, fel lösenord, utloggning, byte av lärare, de tio siffertangenterna,
+  åtta andra lägen på elevskärmen (de öppnas och byts, mest utan innehåll) och start
+  utan koppling till Pluggporten.
+
 ## Ej testat
 
 - Skarpa Pluggporten, och inloggning dit från `https://eliasrens.github.io`.
-- En riktig projektor, och helskärm på en andra skärm.
+- En riktig projektor eller en riktig andra skärm.
 - Andra webbläsare än Chrome (Safari, Edge, Firefox) och riktiga elevdatorer eller
   surfplattor.
 - Ett riktigt nätavbrott och en hel klass som svarar samtidigt.
-- I just den här körningen: knapparna **Öppna elevskärm** och **Helskärm här**,
-  storlekarna S och L, två lärarfönster, ljust tema, en fråga från en nyare version
-  och ett resultat som nekas efter att frågan stängts.
+- Utloggning när även Klassrumsverktygets egen webbplats är borta.
 
-## Öppen fråga till Elias
+## Öppna frågor till Elias
 
-**Ska eleverna i Pluggporten se varandras önskningar ordagrant när frågan har
-stängts?**
+### 1. Ska eleverna i Pluggporten se varandras önskningar ordagrant när frågan har stängts?
 
 Så är det i dag, om du kryssat i "Visa resultatet för eleverna när jag stänger".
 Inga namn visas, men i en liten klass kan man ibland gissa vem som skrev vad, och
@@ -270,6 +294,16 @@ en olämplig önskan syns för alla. Rutan är avstängd från början.
   skrivit. Det görs i så fall i Pluggporten, som ett eget ärende.
 
 På projektorn visas önskningarna också ordagrant. Det är meningen.
+
+### 2. Ska texten om "Anonymt" ändras?
+
+I formuläret står det: **"Anonymt: Ingen kan se vem som svarat vad, inte heller
+du."** Inga namn visas, men Pluggporten sparar ändå varje svar under elevens
+konto-id. Den som kommer åt databasen kan alltså koppla ett svar till en elev.
+
+- **Behåll texten**, om den räcker som beskrivning av vad du ser på skärmen.
+- **Ändra texten**, till exempel till "Namnen visas inte, varken för dig eller
+  klassen."
 
 ## Kontroller av koden
 
