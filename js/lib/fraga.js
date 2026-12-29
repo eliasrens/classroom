@@ -8,10 +8,14 @@
  *
  * Klasskopplingen sparas PRIVAT per lärare via datalagret:
  *
- *   teachers/{uid}/settings/fraga
- *     classes: { [klass-id här]: klass-id i Pluggporten }
+ *   teachers/{uid}/settings/fraga-{klass-id här}
+ *     pluggportenClassId: klass-id i Pluggporten
  *
  * Bara klass-id — aldrig klassnamn, konton eller något om elever.
+ *
+ * Ett dokument PER KLASS, inte en gemensam lista: datalagret synkar hela
+ * dokument (senast skriven vinner). Med en lista raderade ett val på en dator
+ * som inte hunnit hämta molnets kopia lärarens andra klasskopplingar.
  */
 
 /** Pluggportens fasta, dolda e-postdomän för lärarkonton. */
@@ -64,20 +68,19 @@ export function signInErrorMessage(code) {
 
 // ---- Klasskopplingen ----
 
-export const FRAGA_SETTINGS_DOC = "fraga";
-
-/** Path till lärarens privata inställning (dokumentet FRAGA_SETTINGS_DOC). */
+/** Path till lärarens privata inställningar. */
 export const fragaSettingsPath = (uid) => `teachers/${uid}/settings`;
 
-const validLinks = (doc) => Object.entries(doc?.classes ?? {})
-  .filter(([, id]) => typeof id === "string" && id !== "");
+/** Kopplingens dokument-id — ett dokument per klass (varför: se överst). */
+export const classLinkDocId = (classId) => `fraga-${classId}`;
 
-/** Pluggporten-klassen som hör till klassen `classId`, eller null. */
-export const linkedClassId = (doc, classId) =>
-  validLinks(doc).find(([cid]) => cid === classId)?.[1] ?? null;
+/** Pluggporten-klassen som hör till klassen `classId`, eller null.
+ *  `docs` = dokumenten i lärarens inställningar. */
+export function linkedClassId(docs, classId) {
+  const id = docs.find((d) => d.id === classLinkDocId(classId))?.pluggportenClassId;
+  return typeof id === "string" && id !== "" ? id : null;
+}
 
-/** Nästa inställningsdokument när `classId` kopplas till `pluggportenClassId`. */
-export const withClassLink = (doc, classId, pluggportenClassId) => ({
-  id: FRAGA_SETTINGS_DOC,
-  classes: { ...Object.fromEntries(validLinks(doc)), [classId]: String(pluggportenClassId) },
-});
+/** Koppla `classId` till `pluggportenClassId`. Rör inga andra klassers val. */
+export const saveClassLink = (data, uid, classId, pluggportenClassId) =>
+  data.put(fragaSettingsPath(uid), { id: classLinkDocId(classId), pluggportenClassId: String(pluggportenClassId) });

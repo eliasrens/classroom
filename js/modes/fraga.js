@@ -12,7 +12,7 @@
  *
  * Ingen väntan på nät i mount: steget ritas direkt ur det som är känt lokalt
  * och ritas om när kopplingen (js/data/pluggporten.js) eller lärarens privata
- * inställning (teachers/{uid}/settings/fraga, bara klass-id) ändras.
+ * inställning (teachers/{uid}/settings/fraga-{klass}, bara klass-id) ändras.
  *
  * Elevskärmen visar en neutral väntebild. Den har ingen koppling till
  * Pluggporten och startar aldrig den Firebase-appen.
@@ -21,9 +21,7 @@
 import { icon } from "../lib/icons.js";
 import { currentUid } from "../data/plans.js";
 import { pluggporten } from "../data/pluggporten.js";
-import {
-  FRAGA_SETTINGS_DOC, fragaSettingsPath, linkedClassId, withClassLink, NO_CONTACT_MESSAGE,
-} from "../lib/fraga.js";
+import { fragaSettingsPath, linkedClassId, saveClassLink, NO_CONTACT_MESSAGE } from "../lib/fraga.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,8 +46,8 @@ export default {
 };
 
 function mountTeacher(el, { data, activeClass }, offs) {
-  const path = fragaSettingsPath(currentUid());
-  let settings = null;      // teachers/{uid}/settings/fraga
+  const uid = currentUid();
+  let settings = [];        // dokumenten i teachers/{uid}/settings
   let classes = null;       // kontots klasser [{ id, name }], null = inte hämtade
   let classesFailed = false;
   let choosing = false;     // läraren har tryckt "Byt klass"
@@ -88,7 +86,7 @@ function mountTeacher(el, { data, activeClass }, offs) {
   }
 
   async function loadClasses() {
-    const uid = pluggporten.state.user?.uid;
+    const ppUid = pluggporten.state.user?.uid;
     classes = null;
     classesFailed = false;
     render();
@@ -96,7 +94,7 @@ function mountTeacher(el, { data, activeClass }, offs) {
     try { result = await pluggporten.loadClasses(); } catch (err) {
       console.warn("[fraga] klasserna i Pluggporten kunde inte hämtas:", err?.code ?? err);
     }
-    if (pluggporten.state.user?.uid !== uid) return; // utloggad/bytt konto under tiden
+    if (pluggporten.state.user?.uid !== ppUid) return; // utloggad/bytt konto under tiden
     classes = result;
     classesFailed = !result;
     render();
@@ -122,7 +120,7 @@ function mountTeacher(el, { data, activeClass }, offs) {
   async function choose(id) {
     if (!classes?.some((c) => c.id === id)) return;
     choosing = false;
-    await data.put(path, withClassLink(await data.get(path, FRAGA_SETTINGS_DOC), activeClass.id, id));
+    await saveClassLink(data, uid, activeClass.id, id);
     render();
   }
 
@@ -148,19 +146,19 @@ function mountTeacher(el, { data, activeClass }, offs) {
 
   offs.push(() => { mounted = false; });
   void pluggporten.resume(); // sätter "connecting" direkt om en inloggning finns sparad
-  offs.push(data.watch(path, (docs) => {
-    settings = docs.find((d) => d.id === FRAGA_SETTINGS_DOC) ?? null;
+  offs.push(data.watch(fragaSettingsPath(uid), (docs) => {
+    settings = docs;
     render();
   }));
   let loadedFor = null; // kontot som klasslistan hör till
   offs.push(pluggporten.subscribe(({ user }) => {
-    const uid = user?.uid ?? null;
-    if (uid !== loadedFor) {
-      loadedFor = uid;
+    const ppUid = user?.uid ?? null;
+    if (ppUid !== loadedFor) {
+      loadedFor = ppUid;
       classes = null;
       classesFailed = false;
       choosing = false;
-      if (uid && activeClass) { void loadClasses(); return; }
+      if (ppUid && activeClass) { void loadClasses(); return; }
     }
     render();
   }));

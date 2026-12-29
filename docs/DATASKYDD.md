@@ -80,7 +80,7 @@ inloggningar där. Klassrumsverktyget är bara lärarens fönster dit:
   eller enskilda svar. Döljer läraren resultatet skickas det inte alls.
 - Det enda som sparas i Klassrumsverktyget är **klass-id**: vilken
   Pluggporten-klass som hör till vilken klass här, i lärarens privata
-  inställningar (`teachers/{uid}/settings/fraga`). Inga elevuppgifter.
+  inställningar (`teachers/{uid}/settings/fraga-{klass-id}`). Inga elevuppgifter.
 - Läraren kopplar sitt Pluggporten-lärarkonto en gång per dator.
   **Lösenordet sparas aldrig.** Inloggningen (Firebase egen session) ligger
   kvar i webbläsaren tills läraren trycker **Koppla från** eller loggar ut

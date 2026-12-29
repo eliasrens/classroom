@@ -66,7 +66,8 @@ Pluggportens egen Firebase-app.
   Reglerna låter alla inloggade läsa alla klasser, så listan filtreras i
   klienten: admin ser alla, andra bara `teacherAccounts/{uid}.classIds`, och
   inga om dokumentet saknas eller kontot är inaktivt. Bara klass-id sparas, i
-  `teachers/{uid}/settings/fraga` (se DATAMODELL.md). Valet går att ändra.
+  `teachers/{uid}/settings/fraga-{klass-id}`, ett dokument per klass (se
+  DATAMODELL.md). Valet går att ändra.
 - **Läget** `js/modes/fraga.js`: `group: "tools"`, `order: 42`, mellan
   Lottning och Klassråd. Det har ingen siffertangent (`digit: false`), så att
   de tio andra lägena behåller sina.

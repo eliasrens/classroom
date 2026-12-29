@@ -3,7 +3,7 @@
  *
  *   node docs/test-fraga-klassval.mjs
  *
- *   - valet sparas i teachers/{uid}/settings/fraga genom det RIKTIGA
+ *   - valet sparas i teachers/{uid}/settings/fraga-{klass} genom det RIKTIGA
  *     datalagret, privat per lärare, och innehåller bara klass-id
  *   - valet går att ändra utan att de andra klassernas val rörs
  *   - lärarvyn ritas direkt i mount, även utan nät: kopplingsrutan när inget
@@ -21,7 +21,7 @@ globalThis.document = { activeElement: null };
 Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true, writable: true });
 console.warn = () => {};
 
-const { fragaSettingsPath, linkedClassId, withClassLink, FRAGA_SETTINGS_DOC } = await import("../js/lib/fraga.js");
+const { classLinkDocId, fragaSettingsPath, linkedClassId, saveClassLink } = await import("../js/lib/fraga.js");
 const { createDataLayer } = await import("../js/data/datalayer.js");
 const { pluggporten, PLUGGPORTEN_SESSION_KEY } = await import("../js/data/pluggporten.js");
 const { default: fraga } = await import("../js/modes/fraga.js");
@@ -29,13 +29,10 @@ const { default: fraga } = await import("../js/modes/fraga.js");
 // ---- Ren logik ----
 
 assert.equal(fragaSettingsPath("uidA"), "teachers/uidA/settings");
-assert.equal(linkedClassId(null, "k4b"), null);
-assert.equal(linkedClassId({ classes: { k4b: "4b" } }, "k4b"), "4b");
-assert.equal(linkedClassId({ classes: { k4b: { id: "4b" } } }, "k4b"), null, "trasigt värde ignoreras");
-assert.equal(linkedClassId({ classes: {} }, "constructor"), null);
-assert.deepEqual(
-  withClassLink({ id: "fraga", updatedAt: 5, skräp: "x", classes: { k4b: "4b", k5: 7 } }, "k4a", "4a"),
-  { id: "fraga", classes: { k4b: "4b", k4a: "4a" } }, "bara klass-id följer med");
+assert.equal(classLinkDocId("k4b"), "fraga-k4b");
+assert.equal(linkedClassId([], "k4b"), null);
+assert.equal(linkedClassId([{ id: "menu" }, { id: "fraga-k4b", pluggportenClassId: "4b" }], "k4b"), "4b");
+assert.equal(linkedClassId([{ id: "fraga-k4b", pluggportenClassId: { id: "4b" } }], "k4b"), null, "trasigt värde ignoreras");
 
 // ---- Det riktiga datalagret ----
 
@@ -47,10 +44,8 @@ const data = createDataLayer({
     async push(op) { pushed.push(op); },
   }),
 });
-const link = async (uid, classId, id) => data.put(fragaSettingsPath(uid),
-  withClassLink(await data.get(fragaSettingsPath(uid), FRAGA_SETTINGS_DOC), classId, id));
-const read = async (uid, classId) =>
-  linkedClassId(await data.get(fragaSettingsPath(uid), FRAGA_SETTINGS_DOC), classId);
+const link = (uid, classId, id) => saveClassLink(data, uid, classId, id);
+const read = async (uid, classId) => linkedClassId(await data.list(fragaSettingsPath(uid)), classId);
 
 await link("uidA", "k4b", "4b");
 await link("uidA", "k4a", "4a");
@@ -61,9 +56,9 @@ assert.deepEqual([await read("uidA", "k4b"), await read("uidA", "k4a"), await re
 await settle();
 assert.ok(pushed.length > 0, "valet följer läraren mellan datorer");
 for (const op of pushed) {
-  assert.match(`${op.path}/${op.id}`, /^teachers\/uid[AB]\/settings\/fraga$/);
-  assert.deepEqual(Object.keys(op.doc).sort(), ["classes", "createdAt", "id", "updatedAt"]);
-  assert.ok(Object.values(op.doc.classes).every((v) => typeof v === "string"));
+  assert.match(`${op.path}/${op.id}`, /^teachers\/uid[AB]\/settings\/fraga-k4[ab]$/);
+  assert.deepEqual(Object.keys(op.doc).sort(), ["createdAt", "id", "pluggportenClassId", "updatedAt"]);
+  assert.equal(typeof op.doc.pluggportenClassId, "string");
 }
 
 // ---- Läget ----
