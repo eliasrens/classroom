@@ -110,6 +110,23 @@ med samma beteende som Pluggportens `src/fraga/fraga-data.js`:
 kopians `KARNA_VERSION` visas "Uppdatera Klassrumsverktyget" i stället för
 siffror som kan vara fel.
 
+Då skrivs inte heller något `resultat`, och frågorna kan inte ändras. Öppna
+och stänga går alltid.
+
+**Tillståndet för elevskärmen** ligger samlat i `js/modes/fraga/session.js`:
+`screen = { fsId, index, dolt }`. T4 publicerar utifrån `snapshot()`, som har
+`screen`, `fs`, `summary`, `answered` och `students` (de tre sista utan uid).
+`fs` är hela dokumentet med lärarens uid och får aldrig skickas som det är.
+`screen` ligger kvar i minnet över lägesbyten, så ett dolt resultat förblir
+dolt. En
+frågestund med `visning: "tyst"` (valt i Pluggporten) börjar dold.
+
+**Räknaren** räknar som Pluggporten: bara elever som går i klassen nu.
+
+**Utan nät** väntar Firestore i det tysta. Efter 8 sekunder säger läget att
+ändringen skickas när nätet är tillbaka, och en tom lista som bara beror på
+att nätet är borta visas aldrig som "0 har svarat".
+
 **CSS:** kärnan har ingen. `renderResultat` ger klasserna `fkl-*` i lärarvyn
 och `fkp-*` på projektorn; stilarna skrivs i `css/modes/`.
 

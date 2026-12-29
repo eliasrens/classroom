@@ -25,6 +25,8 @@
  *   pluggporten.signIn(namn, pw) → { ok: true } | { ok: false, error }
  *   pluggporten.signOut()        kastar aldrig
  *   pluggporten.loadClasses()    → [{ id, name }] som kontot får se; kastar vid fel
+ *   pluggporten.firestore()      → { db, fsApi, uid } för frågestunderna
+ *                                (js/modes/fraga/fraga-data.js); kastar utan koppling
  */
 
 import { pluggportenConfig, PLUGGPORTEN_APP } from "../pluggporten-config.js";
@@ -164,10 +166,15 @@ export function createPluggporten({ importSdk = (file) => import(`${SDK_BASE}/${
       }
     },
 
-    async loadClasses() {
+    firestore() {
       const { user } = state;
       if (!user) throw new Error("Pluggporten är inte kopplad.");
-      const { db, fsApi } = sdk;
+      return { db: sdk.db, fsApi: sdk.fsApi, uid: user.uid };
+    },
+
+    async loadClasses() {
+      const { db, fsApi } = api.firestore();
+      const { user } = state;
       // …FromServer: utan nät ska det bli ett fel, inte en tom lista.
       const [classes, account] = await Promise.all([
         fsApi.getDocsFromServer(fsApi.collection(db, "classes")),
