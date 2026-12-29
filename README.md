@@ -123,7 +123,9 @@ docs/
   DATASKYDD.md          vad som lagras var (elevdata bara lokalt)
   TILLAGG_FRAGA_KLASSEN_KLASSRUMSVERKTYGET.md
                         Fråga klassen: hela uppdraget (T2–T5) och hur kärnan synkas
-  TESTRUTIN.md          regler för test mot riktig Firestore
+  TESTRUTIN.md          regler för test mot riktig Firestore, och Fråga klassen mot emulatorer
+  QA-RAPPORT-FRAGA-KLASSEN.md
+                        Fråga klassen: QA av hela flödet, checklista och kända begränsningar
   BAKGRUNDER.md         morgonskärmens bakgrundsbilder
   test-*.mjs            testsviterna (rena Node-tester, körs i CI)
 DATAMODELL.md           Firestore-datastruktur + motivering

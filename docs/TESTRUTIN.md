@@ -66,3 +66,28 @@ i riktig klassdata. Det har hänt: under testet av #29 fick 4A:s
    admin-behörighet och svarar tyst med en tom lista för en lärartoken.
 6. **Resurssnålt.** Maskinen har ungefär 8 GB RAM. Kör en webbserver och så få
    Chrome-sidor som möjligt, och stäng allt efteråt.
+
+# Testrutin för Fråga klassen (emulatorer)
+
+Fråga klassen pratar med Pluggporten, där riktiga elevers svar ligger. Testa
+därför mot emulatorer, aldrig mot en riktig klass (issue #160).
+
+1. **Klona `eliasrens/pluggportalen` utanför det här trädet.** Emulatorerna för
+   auth och firestore startas i klonen med `npm run emulators`, med Pluggportens
+   riktiga regler. Ladda även Klassrumsverktygets `firestore.rules` för dess
+   projekt, annars står det "Offline — synkar senare" och molndelen är otestad.
+2. **Emulatorkopplingen hör till testservern, aldrig till `js/`.** Låt en liten
+   webbserver utanför trädet lägga in `connectAuthEmulator` och
+   `connectFirestoreEmulator` när den skickar ut filerna. Kontrollera efteråt:
+   `grep -rnE "connect(Auth|Firestore)Emulator" js index.html` ska vara tomt.
+3. **Bara påhittade namn**, med en testklass, ett årskurskonto, en admin, ett
+   inaktivt konto och ett konto utan `teacher`-claim. Låt minst en elev svara i
+   Pluggportens riktiga svarssida.
+4. **Fällor i Chrome.** Emulatorn kör HTTP/1.1, där Chrome tillåter sex
+   anslutningar per adress. Lärarfönster, förhandsvisning och elevskärm når
+   gränsen, och skrivningar hänger: ge varje fönster en egen port. Ett vanligt
+   testlösenord kan ge en varningsruta om läckta lösenord som blockerar alla klick.
+5. **Dataskydd:** lägg in en kontroll som SKA ge träff, till exempel att
+   frågetexten syns på sync-bussen. Annars kan en trasig lyssnare se ut som ett
+   godkänt test.
+6. Rapporten från första körningen: `docs/QA-RAPPORT-FRAGA-KLASSEN.md`.
