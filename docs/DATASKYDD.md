@@ -78,7 +78,11 @@ inloggningar där. Klassrumsverktyget är bara lärarens fönster dit:
   **sammanställningen** (antal per alternativ, ordmolnets önskningar,
   medelvärde) från lärarfönstret på samma dator — aldrig namn, elev-id
   eller enskilda svar. Döljer läraren resultatet skickas det inte alls.
-- Det enda som sparas i Klassrumsverktyget är **klass-id**: vilken
+  Bilden sparas inte: en omladdad elevskärm får den från lärarfönstret igen.
+- I webbläsaren sparas vad elevskärmen ska visa (`classroom:fraga:skarm`):
+  frågestundens id, frågans nummer, om resultatet är dolt och textstorleken.
+  Så förblir ett dolt resultat dolt när läraren laddar om (issue #159).
+- Det enda som i övrigt sparas i Klassrumsverktyget är **klass-id**: vilken
   Pluggporten-klass som hör till vilken klass här, i lärarens privata
   inställningar (`teachers/{uid}/settings/fraga-{klass-id}`). Inga elevuppgifter.
 - Läraren kopplar sitt Pluggporten-lärarkonto en gång per dator.

@@ -19,20 +19,37 @@
  * och ritas om när kopplingen (js/data/pluggporten.js) eller lärarens privata
  * inställning (teachers/{uid}/settings/fraga-{klass}, bara klass-id) ändras.
  *
- * Elevskärmen visar en neutral väntebild. Den har ingen koppling till
- * Pluggporten och startar aldrig den Firebase-appen.
+ * Elevskärmen (issue #159) har ingen koppling till Pluggporten och startar
+ * aldrig den Firebase-appen. Den ritar bilden som lärarfönstret skickar över
+ * sync-bussen (fraga/elevskarm.js → fraga/elevvy.js), och en neutral väntebild
+ * tills dess.
  */
 
 import { icon } from "../lib/icons.js";
 import { currentUid } from "../data/plans.js";
 import { pluggporten } from "../data/pluggporten.js";
 import { fragaSettingsPath, linkedClassId, saveClassLink, NO_CONTACT_MESSAGE } from "../lib/fraga.js";
+import { screenState } from "../lib/fraga-skarm.js";
+import { createPublisher } from "./fraga/elevskarm.js";
+import { mountStudent } from "./fraga/elevvy.js";
 import { esc } from "./fraga/html.js";
 import { createBoard } from "./fraga/larare.js";
 
-
 const DISCONNECT = `<button type="button" class="btn" data-act="disconnect">Koppla från</button>`;
 const RETRY = `<button type="button" class="btn btn--primary" data-act="retry">Försök igen</button>`;
+
+/**
+ * Fönstrets sändare till elevskärmen. Startas av lärarvyn och avslutas medvetet
+ * INTE i unmount: läraren kan vara i ett annat läge när elevskärmen laddas om.
+ */
+let publisher = null;
+function windowPublisher({ sync, store }) {
+  if (!publisher) {
+    publisher = createPublisher({ bus: sync, state: screenState, classId: () => store.get().classId });
+    pluggporten.subscribe(({ status }) => { if (status === "signedOut") publisher.clear(); });
+  }
+  return publisher;
+}
 
 export default {
   id: "fraga",
@@ -41,8 +58,8 @@ export default {
 
   async mount(el, ctx) {
     this._offs = [];
-    if (ctx.view === "student") el.innerHTML = studentMarkup();
-    else mountTeacher(el, ctx, this._offs);
+    if (ctx.view === "student") mountStudent(el, { bus: ctx.sync, initial: publisher?.peek() ?? null }, this._offs);
+    else mountTeacher(el, ctx, this._offs, this);
   },
 
   async unmount() {
@@ -50,8 +67,10 @@ export default {
   },
 };
 
-function mountTeacher(el, { data, activeClass }, offs) {
+function mountTeacher(el, ctx, offs, mode) {
+  const { data, activeClass, store } = ctx;
   const uid = currentUid();
+  const screen = windowPublisher(ctx);
   let settings = [];        // dokumenten i teachers/{uid}/settings
   let classes = null;       // kontots klasser [{ id, name }], null = inte hämtade
   let classesFailed = false;
@@ -102,8 +121,24 @@ function mountTeacher(el, { data, activeClass }, offs) {
     const key = classId && `${pluggporten.state.user.uid}/${classId}`;
     if (key === (board?.key ?? null)) return;
     board?.destroy();
-    board = key ? { key, ...createBoard(boardEl, { classId }) } : null;
+    if (!key) store.set({ presentSpot: null });
+    board = key ? { key, ...createBoard(boardEl, { classId, onSnapshot }) } : null;
   }
+
+  // ---- Elevskärmen: knappen "Visa på elevskärm" skickar ut den valda frågan ----
+
+  function onSnapshot(snapshot, options) {
+    screen.update(activeClass.id, snapshot, options);
+    const spotOf = (fs) => (fs ? { id: fs.id, label: fs.titel } : null);
+    const spot = {
+      modeId: "fraga",
+      current: spotOf(snapshot.fs),
+      presented: spotOf(snapshot.list?.find((fs) => fs.id === screenState.presentedId)),
+    };
+    if (JSON.stringify(store.get().presentSpot) !== JSON.stringify(spot)) store.set({ presentSpot: spot });
+  }
+
+  mode.onPresent = () => { if (board) onSnapshot(board.snapshot(), { present: true }); };
 
   async function loadClasses() {
     const ppUid = pluggporten.state.user?.uid;
@@ -168,6 +203,9 @@ function mountTeacher(el, { data, activeClass }, offs) {
     mounted = false;
     board?.destroy();
     board = null;
+    mode.onPresent = null;
+    screen.leave();
+    store.set({ presentSpot: null });
   });
   void pluggporten.resume(); // sätter "connecting" direkt om en inloggning finns sparad
   offs.push(data.watch(fragaSettingsPath(uid), (docs) => {
@@ -189,15 +227,6 @@ function mountTeacher(el, { data, activeClass }, offs) {
 }
 
 // ---- Markup ----------------------------------------------------------------
-
-function studentMarkup() {
-  return `
-    <section class="fraga-wait">
-      <span class="fraga-wait__icon">${icon("ask")}</span>
-      <h1>Fråga klassen</h1>
-      <p>Frågan visas här om en stund.</p>
-    </section>`;
-}
 
 const heading = (text) => `<h2 class="fraga__title" tabindex="-1">${icon("ask")}<span>${text}</span></h2>`;
 

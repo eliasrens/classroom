@@ -86,11 +86,13 @@ js/
                         färger för bubblor, grenar och molnet, karta/tree.js = grenarnas trädlogik)
                         fraga.js = Fråga klassen — kopplingen till Pluggporten, där eleverna svarar
                         (fraga/larare.js = lärarens tavla, fraga/formular.js = Ny fråga, fraga/session.js =
-                        tillstånd + lyssnare, fraga/fraga-data.js = frågestunderna i Pluggportens Firestore)
+                        tillstånd + lyssnare, fraga/fraga-data.js = frågestunderna i Pluggportens Firestore,
+                        fraga/elevskarm.js = det som skickas till elevskärmen, fraga/elevvy.js = bilden där)
                         klassrad.js = Klassråd — dagordning på elevskärmen, anteckningar live, arkiv och mall
                         (klassrad/template-dialog.js = "Redigera mall…")
   data/pluggporten.js   Fråga klassen: den namngivna Firebase-appen mot Pluggporten (bara lärarfönstret)
   lib/fraga.js          Fråga klassens logik: kontots klasser, klasskopplingen (bara klass-id)
+  lib/fraga-skarm.js    Fråga klassen: vad elevskärmen visar (id, nummer, dolt, S/M/L), delat mellan fönstren
   lib/firebase-app.js   hämta rätt Firebase-app på namn (standardappen eller "pluggporten")
   vendor/pluggporten-fraga/
                         KOPIA av Pluggportens kärna — ändra aldrig här, synka från pluggportalen

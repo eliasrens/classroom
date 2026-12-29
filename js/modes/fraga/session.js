@@ -15,14 +15,15 @@
  *
  * `screen` = { fsId, index, dolt } är det SAMLADE tillståndet för elevskärmen:
  * vald frågestund, vilken fråga som visas och om resultatet är dolt. Elev-
- * skärmens del (T4) publicerar utifrån snapshot(). Det minns över lägesbyten
- * (bara i minnet), så att ett dolt resultat inte blir synligt av att läraren
- * byter läge och kommer tillbaka.
+ * skärmen får sin bild ur snapshot() (elevskarm.js). Det sparas i webbläsaren
+ * (js/lib/fraga-skarm.js), så att ett dolt resultat inte blir synligt av att
+ * läraren byter läge, laddar om eller har två fönster öppna.
  *
  * Svaren finns bara här i minnet — de skrivs aldrig någonstans.
  */
 
 import { STATUS, VISNING, sammanstallFragestund } from "../../vendor/pluggporten-fraga/fraga-modell.js";
+import { screenState } from "../../lib/fraga-skarm.js";
 import { fragaData } from "./fraga-data.js";
 import {
   SLOW_MESSAGE, countAnswered, errorMessage, groupList, needsUpdate, quickInput, stepIndex, watchErrorMessage,
@@ -31,8 +32,12 @@ import {
 const SLOW_MS = 8000; // utan nät väntar Firestore i det tysta — säg det
 const DENIED_WAIT_MS = 1500; // så länge får listan på sig att visa att frågan är borttagen
 
-const createMemory = () => ({ selected: new Map(), screens: new Map() }); // klass → fsId, fsId → screen
-const windowMemory = createMemory();
+/** selected: klass → fsId (bara fönstret). screens: fsId → screen (delas mellan fönstren). */
+const windowMemory = {
+  selected: new Map(), screens: screenState.screens,
+  presentedId: () => screenState.presentedId, subscribe: screenState.subscribe,
+  isLost: screenState.isLost, hideUnknown: screenState.hideUnknown,
+};
 
 export function createSession({
   classId, onChange, store = fragaData, memory = windowMemory, slowMs = SLOW_MS, deniedWaitMs = DENIED_WAIT_MS,
@@ -82,13 +87,15 @@ export function createSession({
     set({ screen });
   }
 
-  /** Den valda frågestunden kom eller ändrades. */
-  function setFs(fs) {
-    const screen = state.screen?.fsId === fs.id ? state.screen
-      : memory.screens.get(fs.id) ?? { fsId: fs.id, index: 0, dolt: fs.visning === VISNING.TYST };
-    state = { ...state, fs };
-    setScreen({ ...screen, index: stepIndex(screen.index, 0, fs.fragor.length) });
+  /** Det sparade gäller före det vi minns: ett annat fönster kan ha dolt resultatet. */
+  function currentScreen(fs) {
+    const screen = memory.screens.get(fs.id)
+      ?? { fsId: fs.id, index: 0, dolt: fs.visning === VISNING.TYST || memory.isLost?.() === true };
+    return { ...screen, index: stepIndex(screen.index, 0, fs.fragor.length) };
   }
+
+  /** Den valda frågestunden kom eller ändrades. */
+  const setFs = (fs) => set({ fs, screen: currentScreen(fs) });
 
   /** Den valda frågestunden är raderad i Pluggporten. */
   function selectedIsGone() {
@@ -121,14 +128,17 @@ export function createSession({
   function start() {
     watch("list", (onError) => store.watchList(classId, (list, { offline }) => {
       const first = state.list === null && list !== null;
+      if (list) memory.hideUnknown?.(list.map((fs) => fs.id));
       set({ list, offline });
       if (selectedId) {
         if (list && !offline && !list.some((fs) => fs.id === selectedId)) selectedIsGone();
         return;
       }
       if (!first) return;
-      // Första gången: fortsätt där läraren var, annars den öppna frågan.
+      // Första gången: fortsätt där läraren var, annars frågan på elevskärmen
+      // (omladdat fönster: den ska fortsätta uppdateras), annars den öppna.
       const wanted = list.find((fs) => fs.id === memory.selected.get(classId))
+        ?? list.find((fs) => fs.id === memory.presentedId?.())
         ?? groupList(list.filter((fs) => fs.status === STATUS.OPPEN))[0]?.items[0];
       if (wanted) select(wanted.id);
     }, onError));
@@ -160,6 +170,7 @@ export function createSession({
   });
 
   start();
+  const stopMemory = memory.subscribe?.(() => set(state.fs ? { screen: currentScreen(state.fs) } : {}));
 
   return {
     select,
@@ -210,7 +221,7 @@ export function createSession({
 
     step(by) {
       const { screen, fs } = state;
-      if (screen) setScreen({ ...screen, index: stepIndex(screen.index, by, fs.fragor.length) });
+      if (screen) setScreen({ ...currentScreen(fs), index: stepIndex(screen.index, by, fs.fragor.length) });
     },
 
     toggleHidden() {
@@ -224,7 +235,7 @@ export function createSession({
       const outdated = needsUpdate(fs);
       const counted = fs && answers && !outdated;
       return {
-        loading: list === null, groups: groupList(list), offline, busy, notice,
+        loading: list === null, list, groups: groupList(list), offline, busy, notice,
         watchError: errors.get("list") ?? [...errors.values()][0] ?? null,
         fs, screen, outdated,
         summary: counted ? sammanstallFragestund(fs.fragor, answers) : null,
@@ -237,6 +248,7 @@ export function createSession({
 
     destroy() {
       alive = false;
+      stopMemory?.();
       for (const name of [...offs.keys()]) stop(name);
     },
   };
